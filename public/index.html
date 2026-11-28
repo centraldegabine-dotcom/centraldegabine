@@ -1,0 +1,1093 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Central de Cabine</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="trip.css">
+</head>
+<body>
+  <!-- Sobreposição na tela do jogo (página transparente que o plugin desenha por cima do jogo) -->
+  <div class="ov-root" id="ov-root" hidden>
+    <div class="ov-hud" id="ov-hud">
+      <div class="ov-turn" id="ov-turn-box" hidden>
+        <svg class="turn-svg" viewBox="0 0 24 24"><path id="ov-turn" d=""/></svg>
+        <div><b id="ov-turn-dist"></b><span id="ov-turn-text"></span></div>
+      </div>
+      <div class="ov-speed"><b id="ov-speed">0</b><span id="ov-unit">mph</span></div>
+      <div class="limit ov-limit" id="ov-limit" hidden><span id="ov-limit-val">55</span></div>
+      <div class="ov-gear"><b id="ov-gear">N</b><span id="ov-cruise"></span></div>
+    </div>
+    <div class="ov-map-wrap" id="ov-map-wrap"><canvas id="ov-map"></canvas><div class="ov-map-info" id="ov-map-info"></div></div>
+    <div class="ov-note" id="ov-note" hidden>
+      <span class="ov-note-ico" id="ov-note-ico"></span>
+      <div><b id="ov-note-title"></b><span id="ov-note-body"></span></div>
+    </div>
+  </div>
+  <div class="shell">
+    <!-- Barra lateral estilo Android Auto -->
+    <nav class="rail" aria-label="Apps">
+      <div class="rail-status">
+        <div class="rail-clock" id="clock-real">--:--</div>
+        <div class="rail-icons">
+          <span class="st st-signal" title="Sinal"></span>
+          <span class="st st-battery" title="Bateria"></span>
+          <span class="sig" id="conn-dot" title="Conexão com o jogo"></span>
+        </div>
+      </div>
+      <div class="rail-apps">
+        <button class="app" data-view="map" aria-label="Mapa"><span class="ico ico-map"></span></button>
+        <button class="app" data-view="trip" aria-label="Viagem"><span class="ico ico-trip"></span></button>
+        <button class="app" data-view="spotify" aria-label="Spotify"><span class="ico ico-spotify"></span></button>
+        <button class="app" data-view="youtube" aria-label="YouTube"><span class="ico ico-youtube"></span></button>
+        <button class="app" data-view="radio" aria-label="Rádio"><span class="ico ico-radio"></span></button>
+        <button class="app" data-view="aa" aria-label="Android Auto do celular"><span class="ico ico-aa"></span></button>
+      </div>
+      <div class="rail-bottom">
+        <button class="rail-btn" id="btn-voice" aria-label="Assistente de voz" title="Falar o resumo da viagem"><span class="glyph g-mic"></span></button>
+        <button class="rail-btn" data-view="messages" aria-label="Notificações"><span class="glyph g-bell"></span><b class="badge" id="msg-badge" hidden>0</b></button>
+        <button class="rail-btn" data-view="home" aria-label="Início"><span class="glyph g-dash"></span></button>
+        <button class="rail-btn" id="rail-split" data-split aria-label="Tela dividida" title="Tela dividida (toque de novo para escolher os apps)"><span class="glyph g-split"></span></button>
+        <button class="rail-btn" data-view="launcher" aria-label="Todos os apps"><span class="glyph g-grid"></span></button>
+      </div>
+    </nav>
+
+    <main class="screen">
+      <!-- próxima manobra por cima das outras telas (YouTube, Spotify...) -->
+      <div class="nav-pill" id="nav-pill" hidden>
+        <svg class="turn-svg" viewBox="0 0 24 24"><path id="np-turn" d="M12 20V5M6 11l6-6 6 6"/></svg>
+        <b id="np-dist">--</b><span id="np-text"></span>
+      </div>
+      <!-- velocidade e limite por cima dos outros apps (YouTube, Spotify, celular...) -->
+      <div class="speed-chip" id="speed-chip" hidden>
+        <b id="sc-speed">0</b><span id="sc-unit">mph</span>
+        <div class="limit sc-limit" id="sc-limit" hidden><span id="sc-limit-val">55</span></div>
+      </div>
+      <!-- resumo ao terminar uma entrega -->
+      <div class="trip-sum" id="trip-sum" hidden>
+        <div class="ts-box">
+          <div class="ts-head"><span class="ts-ico" id="ts-ico">✅</span><div><b id="ts-title">Entrega concluída</b><div class="small" id="ts-route"></div></div></div>
+          <div class="ts-grid" id="ts-grid"></div>
+          <div class="ts-diary-box" id="ts-diary-box" hidden>
+            <div class="ts-diary-head"><b>Diário de bordo</b><button class="pill" id="ts-copy">Copiar</button></div>
+            <pre class="ts-diary" id="ts-diary"></pre>
+          </div>
+          <button class="pill-btn" id="ts-close">Fechar</button>
+        </div>
+      </div>
+      <div class="banner" id="demo-banner" hidden>
+        <strong>Modo demonstração</strong>
+        <span id="demo-reason">Abra o ATS para ver os dados reais.</span>
+      </div>
+      <button class="back-to-game" id="back-to-game" hidden title="Voltar ao jogo (Ctrl+1)">Voltar ao jogo <kbd>Ctrl+1</kbd></button>
+
+      <!-- Notificação que desce do topo -->
+      <div class="heads-up" id="heads-up" hidden>
+        <span class="hu-ico" id="hu-ico"></span>
+        <div class="hu-text"><b id="hu-title"></b><span id="hu-body"></span></div>
+        <div class="hu-actions" id="hu-actions"></div>
+      </div>
+
+      <!-- INÍCIO (painel dividido) -->
+      <section class="view" id="view-home">
+        <div class="dash">
+          <div class="card dash-map" data-open="map">
+            <canvas id="mini-map" aria-label="Minimapa"></canvas>
+            <canvas class="gmap" id="gmap-mini" aria-label="Mapa do jogo"></canvas>
+            <div class="gmap-wait" id="gmap-wait-mini">Mapa do jogo: entre na cabine</div>
+            <div class="map-ctrl mini-ctrl">
+              <button id="mini-zoom-in" aria-label="Aproximar">+</button>
+              <button id="mini-zoom-out" aria-label="Afastar">−</button>
+            </div>
+            <div class="nav-card" id="dash-nav">
+              <div class="nav-dir"><span class="glyph g-nav"></span><svg class="turn-svg" viewBox="0 0 24 24"><path id="h-turn" d="M12 20V5M6 11l6-6 6 6"/></svg></div>
+              <div class="nav-main">
+                <div class="nav-dist" id="h-dist">--</div>
+                <div class="nav-to"><span id="h-dest">Sem entrega</span></div>
+              </div>
+              <div class="nav-then" id="h-then" hidden><span>depois</span><svg class="turn-svg" viewBox="0 0 24 24"><path id="h-then-turn" d=""/></svg></div>
+            </div>
+            <div class="nav-foot">
+              <div><b id="h-eta">--</b><span>tempo</span></div>
+              <div><b id="h-arrive">--</b><span>chegada</span></div>
+              <div><b id="h-rest">--</b><span>descanso</span></div>
+              <div id="h-deadline-box"><b id="h-deadline">--</b><span>prazo</span></div>
+            </div>
+            <div class="speed-bubble">
+              <div class="sb-speed"><b id="h-speed">0</b><span id="h-speed-unit">mph</span></div>
+              <div class="limit" id="h-limit" hidden><span id="h-limit-val">55</span></div>
+            </div>
+          </div>
+
+          <div class="card aa-card" data-open="aa">
+            <canvas class="aa-canvas" id="aa-mini" width="1024" height="576" aria-label="App do celular"></canvas>
+            <div class="aa-apps aa-apps-mini" id="aa-apps-mini"></div>
+          </div>
+
+          <div class="dash-side">
+            <!-- atalhos redondos (estilo CarPlay) -->
+            <div class="quick-row">
+              <button class="quick" data-view="trip" aria-label="Viagem"><span class="ico ico-trip"></span><small>Viagem</small></button>
+              <button class="quick" data-view="radio" aria-label="Rádio"><span class="ico ico-radio"></span><small>Rádio</small></button>
+              <button class="quick" data-view="messages" aria-label="Notificações"><span class="ico ico-msg"></span><small>Avisos</small></button>
+              <button class="quick" data-view="launcher" aria-label="Todos os apps"><span class="ico ico-gear"></span><small>Apps</small></button>
+            </div>
+            <div class="card media-card" id="mini-player" data-open="spotify">
+              <div class="mc-top">
+                <img class="mp-art" id="mp-art" alt="">
+                <div class="mp-info">
+                  <div class="mp-title" id="mp-title">Nada tocando</div>
+                  <div class="mp-artist" id="mp-artist">Toque para abrir o Spotify</div>
+                </div>
+              </div>
+              <div class="mc-bar"><div id="mp-fill"></div></div>
+              <div class="mc-ctrl">
+                <button class="sp-btn sm" data-media="previous" aria-label="Anterior"><svg viewBox="0 0 24 24" class="fill"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+                <button class="sp-btn mid" data-media="playpause" aria-label="Tocar/pausar"><svg viewBox="0 0 24 24" class="fill"><path class="play-path" d="M8 5v14l11-7z"/></svg></button>
+                <button class="sp-btn sm" data-media="next" aria-label="Próxima"><svg viewBox="0 0 24 24" class="fill"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+              </div>
+            </div>
+
+            <div class="card info-card" data-open="drive">
+              <div class="ic-row">
+                <div class="ic-item"><span class="glyph g-fuel"></span><b id="h-fuel">0</b><small>% comb.</small></div>
+                <div class="ic-item"><span class="glyph g-gear"></span><b id="h-gear">N</b><small>marcha</small></div>
+                <div class="ic-item" id="h-cruise" hidden><span class="glyph g-cruise"></span><b id="h-cruise-val">0</b><small>piloto</small></div>
+              </div>
+              <div class="rpm"><div class="rpm-bar" id="h-rpm"></div></div>
+              <div class="ic-job"><span id="h-dest-co">Aceite uma carga para ver a rota</span><span id="h-gametime">--</span></div>
+            </div>
+
+            <div class="card mini-card" id="trip-card" data-open="trip" hidden>
+              <div class="mini-k">Viagem</div>
+              <div class="mini-rows">
+                <div><span class="glyph g-fuel"></span><b id="hc-fuel">--</b></div>
+                <div><span class="glyph g-bed"></span><b id="hc-rest">--</b></div>
+                <div><span class="glyph g-clock"></span><b id="hc-due">--</b></div>
+              </div>
+            </div>
+            <div class="card mini-card" id="stops-card" data-open="map" hidden>
+              <div class="mini-k">Paradas à frente</div>
+              <div class="mini-rows" id="hc-stops"></div>
+            </div>
+            <div class="card mini-card" id="eco-card" data-open="trip" hidden>
+              <div class="mini-k">Direção econômica</div>
+              <div class="eco-big"><b id="hc-eco">--</b><span id="hc-eco-tip">Dirija um pouco para ver a nota</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TELA DO CELULAR (espelhada pelo scrcpy) -->
+      <section class="view" id="view-aa">
+        <div class="aa-full">
+          <canvas class="aa-canvas" id="aa-big" width="1024" height="576" aria-label="App do celular"></canvas>
+          <div class="aa-apps" id="aa-apps"></div>
+          <div class="aa-side">
+            <button class="rail-btn" id="aa-home" aria-label="Apps do celular" title="Apps"><svg viewBox="0 0 24 24" class="aa-svg"><path d="M5 5h4v4H5zM15 5h4v4h-4zM5 15h4v4H5zM15 15h4v4h-4z"/></svg></button>
+            <button class="rail-btn" id="aa-back" aria-label="Voltar no app" title="Voltar"><svg viewBox="0 0 24 24" class="aa-svg"><path d="M15 5l-7 7 7 7"/></svg></button>
+            <span class="aa-yt-btns" id="aa-yt-btns">
+              <button class="rail-btn yt-search-btn" aria-label="Pesquisar no YouTube" title="Pesquisar"><svg viewBox="0 0 24 24" class="aa-svg"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.8-4.8"/></svg></button>
+              <button class="rail-btn" data-aakey="media_previous" aria-label="Vídeo anterior"><svg viewBox="0 0 24 24" class="aa-svg fill"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+              <button class="rail-btn" data-aakey="media_play_pause" aria-label="Tocar ou pausar"><svg viewBox="0 0 24 24" class="aa-svg fill"><path d="M4 5v14l8-7zM14 5h3v14h-3zM19 5h3v14h-3z"/></svg></button>
+              <button class="rail-btn" data-aakey="media_next" aria-label="Próximo vídeo"><svg viewBox="0 0 24 24" class="aa-svg fill"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+              <!-- trocar para o YouTube do PC (o celular continua conectado para os outros apps) -->
+              <button class="rail-btn yt-src-btn" id="aa-yt-pc" aria-label="Usar o YouTube do PC" title="YouTube do PC"><svg viewBox="0 0 24 24" class="aa-svg"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></button>
+            </span>
+            <span class="aa-app-title" id="aa-app-title"></span>
+          </div>
+        </div>
+        <div class="aa-help" id="aa-help">
+          <span class="ico ico-aa aa-help-ico"></span>
+          <h2 id="aa-help-title">Conecte seu Android</h2>
+          <p id="aa-help-detail">Ligue o celular no USB do PC.</p>
+          <button class="pill-btn" id="aa-reconnect" hidden>Conectar o celular</button>
+          <ol class="aa-steps">
+            <li>No celular, ative a <b>Depuração USB</b> (Configurações → Sobre o telefone → toque 7× em "Número da versão" → Opções do desenvolvedor → Depuração USB).</li>
+            <li>No Xiaomi/POCO, ligue também <b>Depuração USB (configurações de segurança)</b> para os toques funcionarem.</li>
+            <li>Ligue o cabo USB e aceite "Permitir depuração USB" no celular. A Central conecta sozinha.</li>
+            <li>Sem cabo: <button class="pill-btn" id="aa-pair-open2">Conectar sem fio (QR code)</button></li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- TODOS OS APPS -->
+      <section class="view" id="view-launcher">
+        <div class="launcher">
+          <button class="la" data-view="aa"><span class="ico ico-aa"></span><span>Android Auto</span></button>
+          <button class="la" data-view="map"><span class="ico ico-map"></span><span>Mapa</span></button>
+          <button class="la" data-view="trip"><span class="ico ico-trip"></span><span>Viagem</span></button>
+          <button class="la" data-view="drive"><span class="ico ico-drive"></span><span>Painel</span></button>
+          <button class="la" data-split><span class="ico ico-split"></span><span>Tela dividida</span></button>
+          <button class="la" data-view="cons"><span class="ico ico-cons"></span><span>Consumo</span></button>
+          <button class="la" data-view="spotify" data-svc-open="spotify"><span class="ico ico-spotify"></span><span>Spotify</span></button>
+          <button class="la" data-view="spotify" data-svc-open="apple"><span class="ico ico-applemusic"></span><span>Apple Music</span></button>
+          <button class="la" data-view="youtube"><span class="ico ico-youtube"></span><span>YouTube</span></button>
+          <button class="la" data-view="radio"><span class="ico ico-radio"></span><span>Rádio</span></button>
+          <button class="la" data-view="phone"><span class="ico ico-phone"></span><span>Telefone</span></button>
+          <button class="la" data-view="messages"><span class="ico ico-msg"></span><span>Mensagens</span></button>
+          <button class="la" data-view="truck"><span class="ico ico-truck"></span><span>Caminhão</span></button>
+          <button class="la" data-view="settings"><span class="ico ico-gear"></span><span>Ajustes</span></button>
+        </div>
+      </section>
+
+      <!-- MAPA -->
+      <section class="view" id="view-map">
+        <canvas id="big-map" aria-label="Mapa"></canvas>
+        <canvas class="gmap" id="gmap-big" aria-label="Mapa do jogo"></canvas>
+        <div class="gmap-wait" id="gmap-wait-big">Entre na cabine: o mapa do GPS do jogo aparece aqui</div>
+        <div class="map-top">
+          <div class="turn-card">
+            <div class="tc-ico"><svg class="turn-svg" viewBox="0 0 24 24"><path id="m-turn" d="M12 20V5M6 11l6-6 6 6"/></svg></div>
+            <div>
+              <div class="tc-main" id="m-dist">--</div>
+              <div class="tc-sub" id="m-dest">Sem entrega</div>
+              <div class="tc-then" id="m-then" hidden>Depois <svg class="turn-svg" viewBox="0 0 24 24"><path id="m-then-turn" d=""/></svg><span id="m-then-dist"></span></div>
+            </div>
+          </div>
+        </div>
+        <div class="map-search" id="map-search-box">
+          <input id="map-search" placeholder="Ir para: cidade, empresa ou posto" autocomplete="off" spellcheck="false">
+          <button type="button" class="map-gas" id="map-gas" title="Posto mais próximo">⛽</button>
+          <button type="button" class="map-gas" id="map-dest-clear" title="Cancelar destino" hidden>✕</button>
+          <div class="map-search-list" id="map-search-list" hidden></div>
+        </div>
+        <div class="map-places" id="map-places" hidden></div>
+        <div class="map-eta">
+          <b id="m-eta">--</b>
+          <span><span id="m-arrive">--</span> · <span id="m-dist2">--</span></span>
+        </div>
+        <div class="map-bottom">
+          <div class="speed-pill"><b id="m-speed">0</b> <span id="m-speed-unit">mph</span></div>
+          <div class="limit small-limit" id="m-limit" hidden><span id="m-limit-val">55</span></div>
+        </div>
+        <div class="map-ctrl">
+          <button id="zoom-in" aria-label="Aproximar">+</button>
+          <button id="zoom-out" aria-label="Afastar">−</button>
+          <button id="map-rotate" aria-label="Girar com o caminhão" title="Girar com o caminhão">⟲</button>
+          <button id="map-follow" class="on" aria-label="Seguir caminhão" title="Seguir caminhão">◎</button>
+        </div>
+      </section>
+
+      <!-- SPOTIFY -->
+      <section class="view media-view sp" id="view-spotify">
+        <div class="sp-bg" id="sp-bg"></div>
+        <div class="sp-top">
+          <div class="seg" id="sp-tabs">
+            <button data-tab="web" id="sp-tab-web" hidden>Spotify</button>
+            <button data-tab="now" class="on">Tocando</button>
+            <button data-tab="lists">Playlists</button>
+          </div>
+          <div class="sp-source" id="sp-source"></div>
+        </div>
+        <div class="sp-pane on" id="sp-now">
+          <div class="sp-art-wrap"><img class="sp-art" id="sp-art" alt=""><div class="sp-art-empty" id="sp-art-empty"><span class="ico ico-spotify"></span></div></div>
+          <div class="sp-info">
+            <div class="sp-context" id="sp-context"></div>
+            <div class="sp-titlerow">
+              <div class="sp-titles">
+                <div class="sp-title" id="sp-title">Nada tocando</div>
+                <div class="sp-artist" id="sp-artist">Abra o Spotify no PC e toque uma música</div>
+              </div>
+              <button class="sp-btn sm sp-heart" id="sp-heart" aria-label="Curtir" hidden><svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.3-9.4C1.5 7.8 3.6 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.4 0 5.5 3.3 4.3 6.6-1.8 4.8-9.3 9.4-9.3 9.4z"/></svg></button>
+            </div>
+            <div class="sp-album" id="sp-album"></div>
+            <div class="sp-progress">
+              <div class="sp-track" id="sp-seek"><div class="sp-fill" id="sp-fill"></div><div class="sp-knob" id="sp-knob"></div></div>
+              <div class="sp-times"><span id="sp-pos">0:00</span><span id="sp-dur">0:00</span></div>
+            </div>
+            <div class="sp-ctrl">
+              <button class="sp-btn sm sp-toggle" id="sp-shuffle" data-media="shuffle" aria-label="Aleatório" hidden><svg viewBox="0 0 24 24"><path d="M16 4h4v4M4 20 20 4M20 16v4h-4M15 15l5 5M4 4l5 5"/></svg></button>
+              <button class="sp-btn" data-media="previous" aria-label="Anterior"><svg viewBox="0 0 24 24" class="fill"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+              <button class="sp-btn play" data-media="playpause" aria-label="Tocar/pausar"><svg viewBox="0 0 24 24" class="fill"><path class="play-path" d="M8 5v14l11-7z"/></svg></button>
+              <button class="sp-btn" data-media="next" aria-label="Próxima"><svg viewBox="0 0 24 24" class="fill"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+              <button class="sp-btn sm sp-toggle" id="sp-repeat" data-media="repeat" aria-label="Repetir" hidden><svg viewBox="0 0 24 24"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg><b class="sp-one">1</b></button>
+            </div>
+            <div class="sp-actions"><button class="pill green" id="sp-open-app">Abrir o Spotify</button></div>
+          </div>
+        </div>
+        <div class="sp-device" id="sp-device" hidden><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="12" rx="2"/><path d="M8 21h8M12 15v6"/></svg><span id="sp-device-text">Tocando no PC</span></div>
+        <div class="sp-pane" id="sp-lists">
+          <div class="sp-lib" id="sp-lib"></div>
+          <form class="link-bar" id="sp-add-form">
+            <input id="sp-add-input" placeholder="Cole o link de uma playlist ou álbum do Spotify para salvar aqui" autocomplete="off">
+            <button type="submit">Salvar</button>
+          </form>
+          <div class="sp-grid" id="sp-grid"></div>
+          <p class="hint" id="sp-lists-hint"></p>
+        </div>
+        <!-- o site de verdade do Spotify (open.spotify.com), desenhado pelo app por cima de #spw-host -->
+        <div class="sp-pane" id="sp-web">
+          <div class="spw-top">
+            <button class="spw-b spw-cab" id="spw-now" aria-label="Tocando (controles grandes)"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button>
+            <button class="spw-b" data-spw="back" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+            <button class="spw-b" data-spw="home" aria-label="Início"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></button>
+            <div class="spw-title" id="spw-title">Spotify</div>
+            <!-- qual serviço abre aqui: o Spotify ou o Apple Music de verdade (site oficial de cada um) -->
+            <div class="spw-svc" id="spw-svc">
+              <button type="button" data-svc="spotify">Spotify</button>
+              <button type="button" data-svc="apple">Apple Music</button>
+            </div>
+            <button class="spw-b" id="spw-search" aria-label="Buscar"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.8-4.8"/></svg></button>
+            <button class="spw-b" id="spw-kb-btn" aria-label="Teclado"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></button>
+            <button class="spw-b" data-spw="reload" aria-label="Recarregar"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg></button>
+          </div>
+          <div class="spw-host" id="spw-host"><div class="spw-loading" id="spw-loading">Abrindo o Spotify…</div></div>
+          <!-- controles grandes da música (apertam os botões do player do site) -->
+          <div class="spw-player">
+            <div class="spw-song" id="spw-song"></div>
+            <button class="spw-pb" data-spm="previous" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M6 5v14M19 5l-10 7 10 7z"/></svg></button>
+            <button class="spw-pb play" data-spm="playpause" aria-label="Tocar ou pausar"><svg viewBox="0 0 24 24"><path id="spw-pp" d="M8 5l11 7-11 7z"/></svg></button>
+            <button class="spw-pb" data-spm="next" aria-label="Próxima"><svg viewBox="0 0 24 24"><path d="M18 5v14M5 5l10 7-10 7z"/></svg></button>
+          </div>
+          <div class="spw-pckb">⌨ Teclado do PC digitando no Spotify · Esc devolve para o caminhão</div>
+          <!-- teclado da tela: cada tecla vai direto para o campo selecionado na página do Spotify -->
+          <div class="spw-kb" id="spw-kb" hidden></div>
+        </div>
+        <div class="sp-pane" id="sp-embed">
+          <div class="frame-wrap"><iframe id="spotify-frame" title="Spotify" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe></div>
+          <p class="hint">No navegador o Spotify só toca prévias de 30 s, a não ser que você entre na sua conta em open.spotify.com. No app Central de Cabine ele toca dentro da própria Central.</p>
+        </div>
+      </section>
+
+      <!-- YOUTUBE -->
+      <section class="view media-view yt" id="view-youtube">
+        <div class="yt-top">
+          <button class="yt-nav" data-yt="back" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <button class="yt-nav" data-yt="home" aria-label="Início do YouTube"><span class="ico ico-youtube yt-ico"></span></button>
+          <div class="yt-title" id="yt-title">YouTube</div>
+          <button class="yt-nav yt-search-btn" aria-label="Pesquisar no YouTube"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.8-4.8"/></svg></button>
+          <button class="yt-nav" data-yt="reload" aria-label="Recarregar"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg></button>
+          <!-- celular conectado: trocar para o app do YouTube dele -->
+          <button class="yt-nav yt-to-phone" aria-label="Usar o YouTube do celular" title="YouTube do celular" hidden><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></button>
+        </div>
+        <!-- só na tela da cabine, com o modo tela ligado: sair do vídeo sem precisar do Ctrl+1 -->
+        <div class="yt-cab-ctrl" id="yt-cab-ctrl">
+          <button class="yt-cab-btn" data-yt="back" aria-label="Sair do vídeo"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span>Voltar</span></button>
+          <button class="yt-cab-btn" data-yt="home" aria-label="Início do YouTube"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Início</span></button>
+          <button class="yt-cab-btn yt-search-btn" aria-label="Pesquisar"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.8-4.8"/></svg><span>Pesquisar</span></button>
+          <button class="yt-cab-btn yt-to-phone" aria-label="Usar o YouTube do celular" hidden><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg><span>Celular</span></button>
+        </div>
+        <div class="yt-host" id="yt-host">
+          <div class="yt-browser" id="yt-browser" hidden>
+            <form class="link-bar" id="youtube-form">
+              <input id="youtube-input" placeholder="Cole o link de um vídeo, live ou playlist do YouTube" autocomplete="off">
+              <button type="submit">Abrir</button>
+            </form>
+            <div class="frame-wrap"><iframe id="youtube-frame" title="YouTube" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>
+          </div>
+          <div class="yt-loading" id="yt-loading">Abrindo o YouTube…</div>
+          <div class="yt-pckb">⌨ Teclado do PC digitando no YouTube · Esc devolve para o caminhão</div>
+        </div>
+        <!-- controles do vídeo (aparecem assistindo um vídeo): grandes, para tocar no painel com o caminhão andando -->
+        <div class="yt-bar" id="yt-bar" hidden>
+          <div class="yt-seek" id="yt-seek"><div class="yt-seek-fill" id="yt-seek-fill"></div><div class="yt-seek-knob" id="yt-seek-knob"></div></div>
+          <div class="yt-bar-row">
+            <span class="yt-time" id="yt-time">0:00 / 0:00</span>
+            <button class="yt-b" data-yt="seek" data-v="-10" aria-label="Voltar 10 segundos"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v5h5"/></svg><b>10</b></button>
+            <button class="yt-b big" data-yt="toggle" aria-label="Tocar ou pausar"><svg viewBox="0 0 24 24" class="fill"><path id="yt-play-path" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+            <button class="yt-b" data-yt="seek" data-v="10" aria-label="Avançar 10 segundos"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg><b>10</b></button>
+            <button class="yt-b" data-yt="next" id="yt-next" aria-label="Próximo vídeo"><svg viewBox="0 0 24 24" class="fill"><path d="M5 5v14l10-7zM16 5h3v14h-3z"/></svg></button>
+            <button class="yt-b yt-cc" data-yt="cc" id="yt-cc" aria-label="Legendas"><span>CC</span></button>
+          </div>
+        </div>
+        <!-- teclado na tela para pesquisar (a cabine não tem teclado) -->
+        <div class="yt-kb" id="yt-kb" hidden>
+          <div class="yt-kb-top">
+            <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.8-4.8"/></svg>
+            <div class="yt-kb-text" id="yt-kb-text"></div>
+            <button class="yt-kb-close" id="yt-kb-close" aria-label="Fechar">✕</button>
+          </div>
+          <div class="yt-kb-recent" id="yt-kb-recent"></div>
+          <div class="yt-kb-keys" id="yt-kb-keys"></div>
+        </div>
+      </section>
+
+      <!-- RÁDIO (as rádios online do próprio jogo) -->
+      <section class="view" id="view-radio">
+        <div class="radio">
+          <div class="radio-now card" id="radio-now">
+            <div class="rn-logo" id="rn-logo">FM</div>
+            <div class="rn-info">
+              <div class="rn-name" id="rn-name">Escolha uma rádio</div>
+              <div class="rn-sub" id="rn-sub">Rádios do próprio jogo</div>
+            </div>
+            <button class="sp-btn sm" id="rn-prev" aria-label="Rádio anterior"><svg viewBox="0 0 24 24" class="fill"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+            <button class="sp-btn mid" id="rn-play" aria-label="Tocar/pausar"><svg viewBox="0 0 24 24" class="fill"><path id="rn-play-path" d="M8 5v14l11-7z"/></svg></button>
+            <button class="sp-btn sm" id="rn-next" aria-label="Próxima rádio"><svg viewBox="0 0 24 24" class="fill"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+            <input type="range" id="rn-vol" min="0" max="100" value="80" aria-label="Volume">
+          </div>
+          <div class="radio-tools">
+            <input id="radio-q" type="search" placeholder="Buscar rádio, gênero ou idioma" autocomplete="off">
+            <button type="button" class="pill-btn ghost" id="radio-eq" title="Equalizador">Som: Normal</button>
+            <div class="seg" id="radio-tabs">
+              <button data-tab="br" class="on">Brasil</button>
+              <button data-tab="us">Country EUA</button>
+              <button data-tab="state" id="radio-state-tab">Do estado</button>
+              <button data-tab="game">Do jogo</button>
+              <button data-tab="fav">Favoritas</button>
+            </div>
+          </div>
+          <div class="radio-list" id="radio-list"></div>
+        </div>
+        <audio id="radio-audio" preload="none"></audio>
+      </section>
+
+      <!-- TELEFONE -->
+      <section class="view" id="view-phone">
+        <div class="phone">
+          <div class="seg" id="phone-tabs">
+            <button data-tab="recent" class="on">Recentes</button>
+            <button data-tab="contacts">Contatos</button>
+          </div>
+          <div class="phone-list" id="phone-list"></div>
+        </div>
+        <div class="call" id="call" hidden>
+          <div class="call-avatar" id="call-avatar">D</div>
+          <div class="call-name" id="call-name">Despacho</div>
+          <div class="call-state" id="call-state">Chamando…</div>
+          <div class="call-actions">
+            <button class="call-btn accept" id="call-accept" aria-label="Atender"><span class="glyph g-phone"></span></button>
+            <button class="call-btn hang" id="call-hang" aria-label="Desligar"><span class="glyph g-phone"></span></button>
+          </div>
+        </div>
+      </section>
+
+      <!-- MENSAGENS / NOTIFICAÇÕES -->
+      <section class="view" id="view-messages">
+        <div class="messages">
+          <div class="msg-head"><h2>Notificações</h2><button class="pill" id="msg-clear">Limpar</button></div>
+          <div class="msg-list" id="msg-list"></div>
+        </div>
+      </section>
+
+      <!-- CAMINHÃO -->
+      <section class="view" id="view-truck">
+        <div class="truck-head">
+          <div>
+            <div class="kicker">Caminhão</div>
+            <div class="truck-name" id="t-name">--</div>
+          </div>
+          <div class="truck-odo"><span id="t-odo">--</span><div class="small">hodômetro</div></div>
+        </div>
+        <div class="gauges">
+          <div class="gauge"><div class="g-label">Combustível</div><div class="g-val" id="t-fuel">--</div><div class="bar"><div id="t-fuel-bar"></div></div><div class="small" id="t-range">--</div></div>
+          <div class="gauge"><div class="g-label">Consumo médio</div><div class="g-val" id="t-cons">--</div></div>
+          <div class="gauge"><div class="g-label">Óleo</div><div class="g-val" id="t-oil">--</div></div>
+          <div class="gauge"><div class="g-label">Água</div><div class="g-val" id="t-water">--</div></div>
+          <div class="gauge"><div class="g-label">Bateria</div><div class="g-val" id="t-batt">--</div></div>
+          <div class="gauge"><div class="g-label">Ar dos freios</div><div class="g-val" id="t-air">--</div></div>
+        </div>
+        <div class="card wear-card">
+          <div class="kicker">Danos</div>
+          <div class="wear" id="t-wear"></div>
+        </div>
+        <div class="card wear-card maint-card">
+          <div class="kicker">Manutenção</div>
+          <div class="maint" id="t-maint"></div>
+          <div class="small maint-shop" id="t-shop"></div>
+        </div>
+        <div class="card job-card">
+          <div class="kicker">Entrega</div>
+          <div class="job-route"><span id="j-from">--</span><span class="arrow">→</span><span id="j-to">--</span></div>
+          <div class="job-meta"><span id="j-cargo">--</span> · <span id="j-mass">--</span> · <span id="j-income">--</span></div>
+        </div>
+      </section>
+
+      <!-- VIAGEM: computador de bordo, descanso, prazo e histórico -->
+      <section class="view" id="view-trip">
+        <div class="trip">
+          <div class="trip-head">
+            <div class="trip-title">
+              <div class="kicker">Computador de bordo</div>
+              <div class="trip-route" id="tp-route">Sem entrega</div>
+            </div>
+            <div class="seg" id="trip-tabs">
+              <button data-tab="now" class="on">Agora</button>
+              <button data-tab="plan">Plano</button>
+              <button data-tab="hist">Histórico</button>
+              <button data-tab="rec">Recordes</button>
+            </div>
+          </div>
+          <div class="trip-pane on" id="trip-now">
+            <div class="trip-grid">
+              <div class="tcard" id="tc-fuel">
+                <div class="tc-k"><span class="glyph g-fuel"></span>Combustível até o destino</div>
+                <div class="tc-big" id="tp-fuel-status">--</div>
+                <div class="tc-detail" id="tp-fuel-detail"></div>
+                <div class="bar"><div id="tp-fuel-bar"></div></div>
+              </div>
+              <div class="tcard" id="tc-rest">
+                <div class="tc-k"><span class="glyph g-bed"></span>Descanso</div>
+                <div class="tc-big" id="tp-rest">--</div>
+                <div class="tc-detail" id="tp-rest-detail"></div>
+                <div class="bar"><div id="tp-rest-bar"></div></div>
+              </div>
+              <div class="tcard" id="tc-stops">
+                <div class="tc-k"><span class="glyph g-nav"></span>Paradas à frente</div>
+                <div class="stop-rows" id="tp-stops"><div class="tc-detail">Carregando o mapa…</div></div>
+              </div>
+              <div class="tcard" id="tc-deadline">
+                <div class="tc-k"><span class="glyph g-clock"></span>Prazo da entrega</div>
+                <div class="tc-big" id="tp-deadline">--</div>
+                <div class="tc-detail" id="tp-deadline-detail"></div>
+              </div>
+            </div>
+            <div class="trip-stats">
+              <div><b id="tp-km">--</b><span>rodado nesta entrega</span></div>
+              <div><b id="tp-time">--</b><span>dirigindo</span></div>
+              <div><b id="tp-avg">--</b><span>média</span></div>
+              <div><b id="tp-cons">--</b><span>consumo</span></div>
+              <div><b id="tp-fuelused">--</b><span>combustível gasto</span></div>
+              <div><b id="tp-cost">--</b><span>diesel até o destino</span></div>
+              <div><b id="tp-range">--</b><span>autonomia</span></div>
+              <div><b id="tp-fines">--</b><span>multas e pedágios</span></div>
+              <div><b id="tp-eco">--</b><span>nota econômica</span></div>
+              <div class="wide"><b id="tp-eco-tip">--</b><span>dica</span></div>
+            </div>
+          </div>
+          <div class="trip-pane" id="trip-plan">
+            <div class="plan-dest" id="plan-dest-box">
+              <input id="plan-dest" list="plan-cities" placeholder="Sem carga? Escolha o destino (cidade)" autocomplete="off">
+              <datalist id="plan-cities"></datalist>
+              <button class="pill" id="plan-go">Planejar</button>
+              <button class="pill" id="plan-clear" hidden>Limpar</button>
+            </div>
+            <div class="plan-head" id="plan-head">Aceite uma carga ou escolha um destino para montar o plano da viagem</div>
+            <canvas class="plan-map" id="plan-map" hidden></canvas>
+            <div class="plan-list" id="plan-list"></div>
+            <p class="hint">O plano usa o consumo médio e o ritmo de agora, os postos e estacionamentos da rota e o preço do diesel de cada estado. Ele se refaz sozinho enquanto você dirige.</p>
+          </div>
+          <div class="trip-pane" id="trip-rec">
+            <div class="rec-grid" id="rec-grid"></div>
+            <h3 class="rec-h">Conquistas</h3>
+            <div class="badges" id="badges"></div>
+            <h3 class="rec-h">Por caminhão</h3>
+            <div class="truck-table" id="truck-table"></div>
+          </div>
+          <div class="trip-pane" id="trip-hist">
+            <div class="hist-totals" id="hist-totals"></div>
+            <div class="hist-chart">
+              <div class="hch-head">
+                <b>Ganhos</b>
+                <div class="seg" id="chart-tabs"><button data-r="day" class="on">Por dia</button><button data-r="week">Por semana</button></div>
+              </div>
+              <canvas id="hist-canvas" height="150"></canvas>
+            </div>
+            <div class="hist-best" id="hist-best"></div>
+            <div class="hist-list" id="hist-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAINEL DO MOTORISTA -->
+      <section class="view" id="view-drive">
+        <div class="drive">
+          <div class="dv-gauge">
+            <svg viewBox="0 0 200 200" aria-hidden="true">
+              <path class="dv-track" d="M30.7 140A80 80 0 1 1 169.3 140" pathLength="100"/>
+              <path class="dv-fill" id="dv-speed-arc" d="M30.7 140A80 80 0 1 1 169.3 140" pathLength="100" stroke-dasharray="0 100"/>
+              <path class="dv-limit-mark" id="dv-limit-mark" d="M30.7 140A80 80 0 1 1 169.3 140" pathLength="100" stroke-dasharray="0 100"/>
+            </svg>
+            <div class="dv-center">
+              <b id="dv-speed">0</b><span id="dv-speed-unit">mph</span>
+              <div class="dv-cruise" id="dv-cruise" hidden><span class="glyph g-cruise"></span><span id="dv-cruise-val"></span></div>
+            </div>
+            <div class="limit dv-limit" id="dv-limit" hidden><span id="dv-limit-val">55</span></div>
+          </div>
+          <div class="dv-mid">
+            <div class="dv-gear" id="dv-gear">N</div>
+            <div class="dv-gear-sub" id="dv-gear-sub">marcha</div>
+            <div class="dv-pedals">
+              <div><span>Acelerador</span><div class="dv-pbar"><div id="dv-throttle"></div></div></div>
+              <div><span>Freio</span><div class="dv-pbar brake"><div id="dv-brake"></div></div></div>
+            </div>
+            <div class="dv-ind" id="dv-ind"></div>
+          </div>
+          <div class="dv-gauge">
+            <svg viewBox="0 0 200 200" aria-hidden="true">
+              <path class="dv-track" d="M30.7 140A80 80 0 1 1 169.3 140" pathLength="100"/>
+              <path class="dv-red" id="dv-rpm-red" d="M30.7 140A80 80 0 1 1 169.3 140" pathLength="100" stroke-dasharray="0 100"/>
+              <path class="dv-fill rpm" id="dv-rpm-arc" d="M30.7 140A80 80 0 1 1 169.3 140" pathLength="100" stroke-dasharray="0 100"/>
+            </svg>
+            <div class="dv-center"><b id="dv-rpm">0</b><span>rpm</span></div>
+          </div>
+          <div class="dv-side">
+            <div class="dv-row"><span>Combustível</span><b id="dv-fuel">--</b><div class="bar"><div id="dv-fuel-bar"></div></div></div>
+            <div class="dv-row" id="dv-adblue-row"><span>AdBlue</span><b id="dv-adblue">--</b><div class="bar"><div id="dv-adblue-bar"></div></div></div>
+            <div class="dv-pair"><div><span>Óleo</span><b id="dv-oil">--</b></div><div><span>Água</span><b id="dv-water">--</b></div></div>
+            <div class="dv-pair"><div><span>Ar</span><b id="dv-air">--</b></div><div><span>Bateria</span><b id="dv-batt">--</b></div></div>
+            <div class="dv-pair dv-dmg"><div><span>Caminhão</span><b id="dv-dmg-truck">--</b></div><div><span>Reboque</span><b id="dv-dmg-trailer">--</b></div><div><span>Carga</span><b id="dv-dmg-cargo">--</b></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CONSUMO (pequeno, para um canto da tela dividida) -->
+      <section class="view" id="view-cons">
+        <div class="cons">
+          <div class="cs-fuel">
+            <div class="kicker"><span class="glyph g-fuel"></span>Tanque</div>
+            <div class="cs-big"><b id="cs-fuel">--</b><span id="cs-fuel-l"></span></div>
+            <div class="bar"><div id="cs-fuel-bar"></div></div>
+            <div class="cs-sub"><b id="cs-range">--</b> de autonomia · <span id="cs-dest">--</span></div>
+          </div>
+          <div class="cs-grid">
+            <div><b id="cs-cons">--</b><span>consumo médio</span></div>
+            <div><b id="cs-used">--</b><span>gasto na entrega</span></div>
+            <div><b id="cs-cost">--</b><span>diesel até o destino</span></div>
+            <div><b id="cs-eco">--</b><span>nota econômica</span></div>
+          </div>
+          <div class="cs-tip" id="cs-tip"></div>
+        </div>
+      </section>
+
+      <!-- TELA DIVIDIDA: os lados são as outras telas (split.js muda só onde cada uma fica) -->
+      <section class="view split-view" id="view-split"></section>
+      <div class="split-div v" id="split-dv" aria-label="Arraste para mudar o tamanho"><i></i></div>
+      <div class="split-div h" id="split-dh" aria-label="Arraste para mudar o tamanho"><i></i></div>
+      <div class="split-sheet" id="split-sheet" hidden>
+        <div class="ss-box">
+          <div class="ss-head">
+            <div class="ss-preview" id="ss-preview"><span id="ss-pa"></span><span id="ss-pb"></span><span id="ss-pc"></span><span id="ss-pd"></span></div>
+            <div><b>Tela dividida</b><div class="small">Escolha o formato e o que fica em cada lugar. Arraste a divisória para mudar o tamanho.</div></div>
+          </div>
+          <div class="ss-row"><span class="ss-k">Formato</span><div class="ss-chips" id="ss-layout"></div></div>
+          <div class="ss-row" id="ss-row-a"><span class="ss-k" id="ss-ka">Lado grande</span><div class="ss-chips" id="ss-a"></div></div>
+          <div class="ss-row" id="ss-row-b"><span class="ss-k" id="ss-kb">Do lado, em cima</span><div class="ss-chips" id="ss-b"></div></div>
+          <div class="ss-row" id="ss-row-c"><span class="ss-k" id="ss-kc">Do lado, embaixo</span><div class="ss-chips" id="ss-c"></div></div>
+          <div class="ss-row" id="ss-row-d" hidden><span class="ss-k" id="ss-kd">Embaixo, direita</span><div class="ss-chips" id="ss-d"></div></div>
+          <div class="ss-row" id="ss-x-row"><span class="ss-k" id="ss-kx">Largura</span><div class="ss-chips" id="ss-x"></div></div>
+          <div class="ss-row" id="ss-y-row"><span class="ss-k" id="ss-ky">Altura do lado</span><div class="ss-chips" id="ss-y"></div></div>
+          <div class="ss-foot">
+            <button type="button" class="pill-btn ghost" id="ss-swap">Trocar os lados</button>
+            <button type="button" class="pill-btn" id="ss-done">Pronto</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- AJUSTES (estilo central de carro: categorias à esquerda, opções à direita) -->
+      <section class="view" id="view-settings">
+        <div class="cfg">
+          <nav class="cfg-nav" id="cfg-nav">
+            <button data-pane="look" class="on"><span class="cfg-ico" style="--c:#7c4dff">◐</span>Tela e aparência</button>
+            <button data-pane="nav"><span class="cfg-ico" style="--c:#1a73e8">➤</span>Navegação e alertas</button>
+            <button data-pane="sound"><span class="cfg-ico" style="--c:#e8710a">♪</span>Som e voz</button>
+            <button data-pane="trip"><span class="cfg-ico" style="--c:#1e8e3e">⛽</span>Viagem</button>
+            <button data-pane="phone"><span class="cfg-ico" style="--c:#12a4af">▣</span>Celular</button>
+            <button data-pane="acc"><span class="cfg-ico" style="--c:#d93025">●</span>Contas</button>
+            <button data-pane="game"><span class="cfg-ico" style="--c:#00897b">◉</span>Na tela do jogo</button>
+            <button data-pane="ctrl"><span class="cfg-ico" style="--c:#b06000">◎</span>Botões do volante</button>
+            <button data-pane="screen2"><span class="cfg-ico" style="--c:#0b8043">▭</span>Segunda tela</button>
+            <button data-pane="setup"><span class="cfg-ico" style="--c:#0b57d0">⇩</span>Instalação</button>
+            <button data-pane="sys"><span class="cfg-ico" style="--c:#5f6368">⚙</span>Sistema</button>
+          </nav>
+          <div class="cfg-body settings">
+            <div class="cfg-pane on" data-pane="look">
+              <h2>Tela e aparência</h2>
+              <label class="row">
+                <span>Tema</span>
+                <select id="set-theme">
+                  <option value="auto">Automático (dia/noite do jogo e farol)</option>
+                  <option value="dark">Sempre escuro</option>
+                  <option value="light">Sempre claro</option>
+                </select>
+              </label>
+              <div class="row"><span>Cor de destaque</span><div class="swatches" id="set-accent"></div></div>
+              <label class="row"><span>Brilho automático na cabine (mais fraco à noite no jogo)</span><input type="checkbox" id="set-auto-bright"></label>
+              <label class="row"><span>Brilho da tela da cabine <span class="small" id="set-bright-val"></span></span><input type="range" id="set-bright" min="35" max="100" step="5"></label>
+              <div class="row"><span>Idioma / Language</span><div class="seg" id="set-lang"><button data-v="pt">Português</button><button data-v="en">English</button></div></div>
+              <div class="row"><span>Tamanho das letras na cabine</span><div class="seg" id="set-cab-size"><button data-v="1">Pequeno</button><button data-v="1.15">Médio</button><button data-v="1.3">Grande</button></div></div>
+              <label class="row">
+                <span>Unidades</span>
+                <select id="set-units">
+                  <option value="auto">Automático (mi no ATS, km no ETS2)</option>
+                  <option value="imperial">Milhas e mph</option>
+                  <option value="metric">Quilômetros e km/h</option>
+                </select>
+              </label>
+              <label class="row">
+                <span>Tela inicial: cartão de cima</span>
+                <select id="set-home1">
+                  <option value="media">Música</option><option value="info">Caminhão</option><option value="trip">Viagem</option>
+                  <option value="stops">Paradas à frente</option><option value="eco">Direção econômica</option>
+                </select>
+              </label>
+              <label class="row">
+                <span>Tela inicial: cartão de baixo</span>
+                <select id="set-home2">
+                  <option value="media">Música</option><option value="info">Caminhão</option><option value="trip">Viagem</option>
+                  <option value="stops">Paradas à frente</option><option value="eco">Direção econômica</option>
+                </select>
+              </label>
+              <label class="row"><span>Celular na tela inicial (quando conectado)</span><input type="checkbox" id="set-aa-home"></label>
+              <label class="row">
+                <span>Estilo do painel do motorista</span>
+                <select id="set-dash-style">
+                  <option value="modern">Moderno</option>
+                  <option value="minimal">Minimalista (só o essencial)</option>
+                  <option value="classic">Clássico (ponteiros com marcas)</option>
+                </select>
+              </label>
+              <label class="row">
+                <span>Tela ao abrir</span>
+                <select id="set-start">
+                  <option value="last">A última usada</option>
+                  <option value="home">Início</option>
+                  <option value="map">Mapa</option>
+                  <option value="drive">Painel do motorista</option>
+                  <option value="trip">Viagem</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="cfg-pane" data-pane="nav">
+              <h2>Navegação e alertas</h2>
+              <label class="row">
+                <span>Mapa</span>
+                <select id="set-map-src">
+                  <option value="full">Da Central (postos, plano de viagem, destino livre)</option>
+                  <option value="game">Do próprio jogo (o GPS do caminhão)</option>
+                </select>
+              </label>
+              <p class="hint" id="map-src-hint">"Do próprio jogo" mostra o mapa e a rota que o GPS do jogo desenha, sem ler os arquivos do jogo. O "Da Central" precisa gerar o mapa uma vez no seu PC e só funciona nesse PC.</p>
+              <div class="row map-gen">
+                <span>Mapa da Central <span class="small" id="map-gen-status">gera a partir do seu jogo (alguns minutos)</span></span>
+                <button type="button" class="pill-btn" id="map-gen-btn">Gerar mapa</button>
+              </div>
+              <div class="map-gen-bar" id="map-gen-bar" hidden><i id="map-gen-fill"></i></div>
+              <label class="row"><span>Voz da navegação (curvas e distância)</span><input type="checkbox" id="set-voice"></label>
+              <label class="row"><span>Falar o limite de velocidade</span><input type="checkbox" id="set-speed-alert"></label>
+              <label class="row">
+                <span>Avisar acima do limite a partir de</span>
+                <select id="set-tol">
+                  <option value="0">No limite</option>
+                  <option value="3">+3</option>
+                  <option value="5">+5</option>
+                  <option value="8">+8</option>
+                  <option value="10">+10</option>
+                </select>
+              </label>
+              <label class="row"><span>Aproximar o mapa nos cruzamentos e saídas</span><input type="checkbox" id="set-junction"></label>
+              <label class="row"><span>Postos e estacionamentos no mapa</span><input type="checkbox" id="set-places"></label>
+              <label class="row"><span>Bip enquanto estiver acima do limite</span><input type="checkbox" id="set-over-beep"></label>
+              <label class="row"><span>Velocidade e limite por cima dos outros apps</span><input type="checkbox" id="set-chip"></label>
+              <label class="row"><span>Avisar se o combustível não der para chegar</span><input type="checkbox" id="set-warn-fuel"></label>
+              <label class="row"><span>Avisar se precisar dormir antes de chegar</span><input type="checkbox" id="set-warn-rest"></label>
+              <label class="row"><span>Avisar se a entrega for atrasar</span><input type="checkbox" id="set-warn-late"></label>
+              <label class="row"><span>Avisar balança e pedágio à frente</span><input type="checkbox" id="set-warn-weigh"></label>
+              <label class="row"><span>Avisar batida e dano na carga</span><input type="checkbox" id="set-warn-damage"></label>
+              <label class="row"><span>Lembrar da oficina com desgaste alto</span><input type="checkbox" id="set-warn-service"></label>
+              <label class="row"><span>Ligação da transportadora ao pegar carga</span><input type="checkbox" id="set-calls"></label>
+            </div>
+
+            <div class="cfg-pane" data-pane="sound">
+              <h2>Som e voz</h2>
+              <label class="row"><span>Volume da voz <span class="small" id="set-vvol-val"></span></span><input type="range" id="set-vvol" min="20" max="100" step="5"></label>
+              <label class="row">
+                <span>Velocidade da voz</span>
+                <select id="set-vrate">
+                  <option value="0.9">Devagar</option>
+                  <option value="1.02">Normal</option>
+                  <option value="1.15">Rápida</option>
+                </select>
+              </label>
+              <label class="row"><span>Volume da música pela velocidade (mais baixo parado, normal na estrada)</span><input type="checkbox" id="set-speed-vol"></label>
+              <label class="row"><span>Abaixar a música quando a voz falar</span><input type="checkbox" id="set-duck"></label>
+              <label class="row"><span>Som ao tocar nos botões</span><input type="checkbox" id="set-clicks"></label>
+              <label class="row"><span>Comando de voz no botão do microfone</span><input type="checkbox" id="set-voice-cmd"></label>
+              <p class="hint">Toque no microfone e fale: "quanto falta", "próximo posto", "onde posso dormir", "próxima música", "abrir o mapa", "combustível", "prazo", "minha nota", "resumo"…</p>
+              <div class="row"><span>Testar a voz</span><button type="button" id="voice-test">Falar</button></div>
+
+              <!-- equalizador (eq.js): vale para as rádios da Central -->
+              <div class="eq-panel" id="eq-panel">
+                <div class="eq-head">
+                  <h3>Equalizador <span class="small" id="eq-style-name"></span></h3>
+                  <label class="eq-switch"><input type="checkbox" id="eq-on"> <span>Ligado</span></label>
+                </div>
+                <div class="eq-styles" id="eq-styles"></div>
+                <canvas class="eq-curve" id="eq-curve" aria-label="Curva do equalizador"></canvas>
+                <div class="eq-bands" id="eq-bands"></div>
+                <div class="eq-extras" id="eq-extras"></div>
+                <div class="row"><span class="small">Vale para as rádios da Central (as que permitem mexer no som) e para o YouTube pelo PC. O Spotify ainda não passa por aqui.</span><button type="button" class="pill-btn ghost" id="eq-reset">Zerar</button></div>
+              </div>
+            </div>
+
+            <div class="cfg-pane" data-pane="trip">
+              <h2>Viagem</h2>
+              <label class="row"><span>Moeda</span><select id="set-currency">
+                <option value="auto">Automática (pelo jogo)</option>
+                <option value="brl">R$ (real)</option>
+                <option value="usd">$ (dólar)</option>
+                <option value="eur">€ (euro)</option>
+                <option value="gbp">£ (libra)</option>
+              </select></label>
+              <label class="row"><span>Preço do diesel <span class="small" id="set-price-unit">($ por galão)</span></span><input type="number" id="set-price" min="0" max="30" step="0.05" class="num"></label>
+              <label class="row">
+                <span>Lembrete de pausa para você (tempo real jogando)</span>
+                <select id="set-break">
+                  <option value="0">Desligado</option>
+                  <option value="60">A cada 1 hora</option>
+                  <option value="90">A cada 1h30</option>
+                  <option value="120">A cada 2 horas</option>
+                </select>
+              </label>
+              <div class="row"><span>Exportar o histórico (planilha para o Excel)</span><button type="button" id="hist-export">Exportar</button></div>
+              <div class="row"><span>Histórico de viagens <span class="small" id="set-hist-count"></span></span><button type="button" id="hist-clear">Apagar histórico</button></div>
+              <p class="hint">O resumo aparece ao terminar cada entrega: distância, tempo, consumo, quanto ganhou, multas e pedágios.</p>
+            </div>
+
+            <div class="cfg-pane" data-pane="phone">
+              <h2>Celular</h2>
+              <label class="row"><span>Mostrar mensagens e ligações do celular</span><input type="checkbox" id="set-phone-notes"></label>
+              <label class="row"><span>Ler as mensagens em voz alta</span><input type="checkbox" id="set-read-notes"></label>
+              <div class="acc">
+                <div class="acc-head">
+                  <span class="ico ico-aa acc-ico"></span>
+                  <div><b>Tela do celular</b><div class="small" id="acc-aa-status">--</div></div>
+                  <input type="checkbox" id="set-aa" aria-label="Mostrar a tela do celular">
+                </div>
+                <p class="hint">Mostra os apps do seu Android (Spotify, WhatsApp, Waze, ligações) ao lado do mapa do jogo, também na tela do GPS da cabine. Usa o scrcpy (código aberto), pelo cabo USB ou pelo Wi-Fi.</p>
+                <div class="aa-phones" id="aa-phones"></div>
+                <div class="aa-opts">
+                  <button class="pill-btn" id="aa-pair-open">Conectar sem fio (QR code)</button>
+                  <button class="pill-btn ghost" id="aa-disconnect">Desconectar</button>
+                  <button class="pill-btn ghost" id="aa-other">Conectar outro celular</button>
+                  <label>Quadros por segundo
+                    <select id="set-aa-fps">
+                      <option value="auto">Automático (30, mais leve)</option>
+                      <option value="30">30</option>
+                      <option value="60">60</option>
+                    </select>
+                  </label>
+                  <label class="aa-check"><input type="checkbox" id="set-aa-screenoff"> Apagar a tela do celular enquanto usa</label>
+                </div>
+              </div>
+            </div>
+
+            <div class="cfg-pane" data-pane="acc">
+              <h2>Contas</h2>
+              <div class="acc">
+                <div class="acc-head">
+                  <span class="ico ico-spotify acc-ico"></span>
+                  <div><b>Spotify</b><div class="small" id="acc-sp-status">--</div></div>
+                  <button type="button" class="pill green" id="acc-sp-open">Abrir o Spotify</button>
+                </div>
+                <p class="hint">A central usa o app do Spotify do seu PC. Entre na sua conta nele (grátis ou Premium) e toque uma música: ela aparece aqui e você troca de faixa pela central. Também funciona com YouTube Music, Apple Music e Deezer.</p>
+                <div class="sp-login">
+                  <b>Sua conta: playlists, músicas curtidas e tocadas recentemente</b>
+                  <div class="sp-login-row">
+                    <input id="set-sp-client" placeholder="Client ID do Spotify (32 letras e números)" autocomplete="off" spellcheck="false">
+                    <button type="button" class="pill green" id="sp-login">Entrar com o Spotify</button>
+                    <button type="button" class="pill" id="sp-logout" hidden>Sair</button>
+                  </div>
+                  <div class="small" id="sp-login-status">Não conectado</div>
+                  <details class="sp-howto">
+                    <summary>Como pegar o Client ID (grátis, uns 2 minutos)</summary>
+                    <ol>
+                      <li>No navegador, abra <b>developer.spotify.com/dashboard</b> e entre com a sua conta do Spotify.</li>
+                      <li>Clique em <b>Create app</b>. Nome: <b>Central de Cabine</b>. Descrição: qualquer uma.</li>
+                      <li>Em <b>Redirect URIs</b>, coloque exatamente: <b>http://127.0.0.1:8090/spotify-callback</b> e clique em Add.</li>
+                      <li>Marque <b>Web API</b>, aceite os termos e salve.</li>
+                      <li>Abra o app criado, vá em <b>Settings</b>, copie o <b>Client ID</b> e cole aqui. Depois clique em <b>Entrar com o Spotify</b>.</li>
+                    </ol>
+                    <p>O login é na página oficial do Spotify: a Central nunca vê a sua senha. Tocar uma playlist direto pela Central precisa do Premium; na conta grátis ela abre a playlist no Spotify da Central.</p>
+                  </details>
+                </div>
+              </div>
+              <div class="acc">
+                <div class="acc-head">
+                  <span class="ico ico-youtube acc-ico"></span>
+                  <div><b>YouTube</b><div class="small" id="acc-yt-status">--</div></div>
+                  <button type="button" class="pill" id="acc-yt-login">Entrar no YouTube</button>
+                </div>
+                <label class="row"><span>YouTube no carro</span><select id="set-yt-src"><option value="phone">Do celular, quando estiver conectado</option><option value="pc">Do PC</option></select></label>
+                <p class="hint">Abre o login do Google dentro da tela do YouTube. Depois disso ficam suas inscrições, playlists e o Premium (sem anúncios), se tiver.</p>
+              </div>
+            </div>
+
+            <div class="cfg-pane" data-pane="game">
+              <h2>Na tela do jogo</h2>
+              <div class="calib" id="calib">
+                <div class="row"><span>Orientação da tela <span class="small">corrige sozinho a Central de cabeça para baixo ou espelhada, em qualquer caminhão</span></span><button type="button" class="pill-btn" id="calib-auto">Auto-corrigir</button></div>
+                <div class="calib-auto-status" id="calib-auto-status" hidden></div>
+                <div class="row"><span>Tela do GPS deste caminhão <span class="small">para caminhões de mod em que a Central sai fora do lugar</span></span><button type="button" class="pill-btn" id="calib-start">Calibrar</button></div>
+                <div class="calib-steps" id="calib-steps" hidden>
+                  <p class="hint">O GPS do caminhão mostra uma grade colorida com números. Olhe a tela e digite o número da casa que aparece <b>inteira</b> em cada canto:</p>
+                  <label class="row"><span>Qual tela</span>
+                    <select id="calib-screen">
+                      <option value="1024x1024">Painel do caminhão</option>
+                      <option value="256x512 tela2">Suporte de celular (acessório)</option>
+                      <option value="512x256 tela2">Navegador portátil (acessório)</option>
+                    </select>
+                  </label>
+                  <label class="row"><span>Canto de cima, à esquerda</span><input id="calib-a" class="num" inputmode="numeric" maxlength="2" placeholder="32"></label>
+                  <label class="row"><span>Canto de baixo, à direita</span><input id="calib-b" class="num" inputmode="numeric" maxlength="2" placeholder="45"></label>
+                  <label class="row"><span>Os números aparecem</span>
+                    <select id="calib-flip">
+                      <option value="">Normais</option>
+                      <option value="flipy">De cabeça para baixo</option>
+                      <option value="flipx">Espelhados</option>
+                      <option value="flipy flipx">De cabeça para baixo e espelhados</option>
+                    </select>
+                  </label>
+                  <div class="aa-opts"><button type="button" class="pill-btn" id="calib-save">Salvar</button><button type="button" class="pill-btn ghost" id="calib-cancel">Cancelar</button></div>
+                </div>
+                <p class="hint" id="calib-status"></p>
+              </div>
+              <p class="hint">Aparecem por cima da imagem do jogo, em qualquer câmera e em caminhão sem GPS.</p>
+              <label class="row"><span>HUD no para-brisa (velocidade, limite, próxima curva, marcha)</span><input type="checkbox" id="set-ov-hud"></label>
+              <label class="row"><span>Minimapa no canto</span><input type="checkbox" id="set-ov-map"></label>
+              <label class="row"><span>Avisos e mensagens na tela</span><input type="checkbox" id="set-ov-note"></label>
+              <label class="row"><span>Altura do HUD <span class="small" id="set-ov-y-val"></span></span><input type="range" id="set-ov-y" min="35" max="92" step="1"></label>
+              <label class="row"><span>Tamanho <span class="small" id="set-ov-size-val"></span></span><input type="range" id="set-ov-size" min="60" max="160" step="5"></label>
+              <label class="row"><span>Transparência do HUD <span class="small" id="set-ov-alpha-val"></span></span><input type="range" id="set-ov-alpha" min="30" max="100" step="5"></label>
+              <label class="row">
+                <span>Lado do minimapa</span>
+                <select id="set-ov-side"><option value="left">Esquerda (embaixo)</option><option value="right">Direita (embaixo)</option><option value="top-right">Direita (em cima)</option></select>
+              </label>
+              <p class="hint">Precisa do plugin da tela da cabine instalado. Se o jogo ficar mais lento, desligue o minimapa (é o que mais pesa).</p>
+            </div>
+
+            <div class="cfg-pane" data-pane="ctrl">
+              <h2>Botões do volante</h2>
+              <p class="hint">Escolha um botão do volante ou do controle para cada função. Toque em "Definir" e aperte o botão. Use botões que o jogo não usa.</p>
+              <div id="joy-list"></div>
+            </div>
+
+            <div class="cfg-pane" data-pane="screen2">
+              <h2>Segunda tela</h2>
+              <label class="row"><span>Abrir a Central num tablet ou celular pelo Wi-Fi</span><input type="checkbox" id="set-lan"></label>
+              <div class="lan-box" id="lan-box" hidden>
+                <canvas id="lan-qr" width="180" height="180"></canvas>
+                <div>
+                  <p>Com o tablet no <b>mesmo Wi-Fi</b>, leia o QR com a câmera ou abra no navegador:</p>
+                  <p class="lan-url" id="lan-url"></p>
+                  <p class="hint">Se o Windows perguntar sobre o firewall, permita para "Redes privadas". A segunda tela mostra o mapa, a viagem e o painel; música e celular ficam no PC.</p>
+                </div>
+              </div>
+              <p class="hint" id="lan-status"></p>
+              <h2>Na cabine: GPS de celular ou navegador portátil</h2>
+              <label class="row"><span>Mostrar outra tela da Central no acessório</span><input type="checkbox" id="set-s2"></label>
+              <label class="row">
+                <span>O acessório mostra</span>
+                <select id="set-s2-view">
+                  <option value="spotify">Spotify (tocando agora)</option>
+                  <option value="map">Mapa</option>
+                  <option value="drive">Painel</option>
+                  <option value="trip">Viagem</option>
+                  <option value="radio">Rádio</option>
+                  <option value="truck">Caminhão</option>
+                  <option value="aa">Apps do celular</option>
+                </select>
+              </label>
+              <p class="hint">Compre o "GPS de celular" ou o "navegador portátil" nos acessórios do interior do caminhão. O GPS do painel continua com a Central de sempre; o acessório mostra só a tela escolhida aqui.</p>
+            </div>
+
+            <div class="cfg-pane" data-pane="setup">
+              <h2>Instalação</h2>
+              <p class="hint">A Central procura o American Truck Simulator e o Euro Truck Simulator 2 no seu PC e instala ou atualiza o que vai dentro de cada jogo: os plugins (tela da cabine, telemetria) e o mod da tela. Depois de uma atualização do jogo ou da Central, é só voltar aqui.</p>
+              <div class="setup-list" id="setup-list"><p class="hint">Procurando os jogos…</p></div>
+              <div class="row"><span>Não achou o jogo?</span><button type="button" id="setup-rescan">Procurar de novo</button></div>
+              <p class="hint">Jogo fora da Steam: abra o jogo uma vez com a Central aberta, e ele aparece aqui.</p>
+              <div class="row"><span>Versão <span class="small" id="update-version">—</span></span><button type="button" id="update-check">Verificar atualização</button></div>
+              <div id="update-box"></div>
+            </div>
+
+            <div class="cfg-pane" data-pane="sys">
+              <h2>Sistema</h2>
+              <label class="row" id="row-cabin" hidden>
+                <span>Mostrar na tela do GPS da cabine</span>
+                <input type="checkbox" id="set-cabin">
+              </label>
+              <label class="row">
+                <span>Atualização</span>
+                <select id="set-rate">
+                  <option value="250">Rápida (4×/s)</option>
+                  <option value="500">Normal (2×/s)</option>
+                  <option value="1000">Economia (1×/s)</option>
+                </select>
+              </label>
+              <label class="row"><span>Forçar modo demonstração</span><input type="checkbox" id="set-demo"></label>
+              <div class="row"><span>Rastro do mapa</span><button type="button" id="clear-trail">Apagar rastro</button></div>
+              <div class="row" id="row-overlay" hidden><span>Mostrar por cima do jogo</span><button type="button" id="open-overlay">Ctrl+1</button></div>
+              <div class="row"><span>Tela cheia</span><button type="button" id="fullscreen">Entrar em tela cheia</button></div>
+              <div class="row"><span>Relatório para suporte (quando algo der errado)</span><button type="button" id="diag-btn">Gerar relatório</button></div>
+              <p class="hint" id="diag-status">Junta numa pasta da Área de Trabalho os relatórios da Central, do celular, da tela da cabine e do jogo. Senhas e logins não vão junto.</p>
+              <p class="hint">Status: <span id="set-status">--</span></p>
+              <p class="hint" id="set-version"></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Painel desligado / ligando (só na tela da cabine) -->
+      <div class="power" id="power" hidden>
+        <div class="boot" id="boot">
+          <span class="boot-badge">
+            <span class="boot-logo"></span>
+            <span class="boot-mark">A</span>
+          </span>
+          <span class="boot-text">Central de Cabine</span>
+        </div>
+      </div>
+    </main>
+  </div>
+  <!-- só na tela da cabine, com o modo tela ligado: mostra a central grande no meio do jogo -->
+  <button class="cab-pin" id="cab-pin" aria-label="Ampliar a central no meio do jogo"><svg viewBox="0 0 24 24"><path d="M15 3l6 6-3 1-4 4 1 5-2 2-4-4-5 5-1-1 5-5-4-4 2-2 5 1 4-4z"/></svg><span>Ampliar</span></button>
+  <script src="native.js"></script>
+  <script src="demo.js"></script>
+  <script src="mapa.js"></script>
+  <script src="app.js"></script>
+  <script src="media.js"></script>
+  <script src="assistant.js"></script>
+  <script src="spotify.js"></script>
+  <script src="spotify-web.js"></script>
+  <script src="youtube.js"></script>
+  <script src="radio.js"></script>
+  <script src="eq.js"></script>
+  <script src="radio-eq.js"></script>
+  <script src="locais.js"></script>
+  <script src="trip.js"></script>
+  <script src="extras.js"></script>
+  <div class="pair-modal" id="pair-modal" hidden>
+    <div class="pair-box">
+      <h2>Conectar o celular sem fio</h2>
+      <canvas id="pair-qr" width="200" height="200"></canvas>
+      <ol>
+        <li>Celular e PC no <b>mesmo Wi-Fi</b>.</li>
+        <li>No celular: Configurações → Opções do desenvolvedor → <b>Depuração por Wi-Fi</b> (ligue).</li>
+        <li>Toque em <b>Parear dispositivo com código QR</b> e aponte para este QR.</li>
+      </ol>
+      <p class="pair-status" id="pair-status">Esperando o celular ler o QR…</p>
+      <details class="pair-code" id="pair-code-box">
+        <summary>O QR fica em "pareando" e não termina? Use o código</summary>
+        <p>Na mesma tela do celular, toque em <b>Parear dispositivo com código de pareamento</b> e copie aqui:</p>
+        <label>IP e porta do pareamento <input id="pair-addr" placeholder="192.168.0.10:37123" inputmode="decimal"></label>
+        <label>Código de 6 números <input id="pair-pin" placeholder="123456" inputmode="numeric" maxlength="6"></label>
+        <label>IP e porta da conexão <small>(no topo da tela "Depuração por Wi-Fi")</small> <input id="pair-conn" placeholder="192.168.0.10:41234" inputmode="decimal"></label>
+        <button class="pill-btn" id="pair-code-go">Parear com código</button>
+      </details>
+      <button class="pill-btn" id="pair-close">Fechar</button>
+    </div>
+  </div>
+  <script src="qr.js"></script>
+  <script src="aa.js"></script>
+  <script src="youtube-celular.js"></script>
+  <script src="cabin-input.js"></script>
+  <script src="more.js"></script>
+  <script src="gamemap.js"></script>
+  <script src="setup.js"></script>
+  <script src="plan.js"></script>
+  <script src="split.js"></script>
+  <script src="road.js"></script>
+  <script src="search.js"></script>
+  <script src="overlay.js"></script>
+  <script src="i18n.js"></script>
+  <script src="polish.js"></script>
+</body>
+</html>

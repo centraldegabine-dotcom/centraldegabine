@@ -1,0 +1,76 @@
+Ajustes da Central ATS no TruckSim Maps (github.com/truckermudgeon/maps, GPL-3.0), sobre o commit d56d0e3.
+Aplicar na pasta do TruckSim Maps:  git apply trucksim-maps.patch
+Inclui: pular def/world/model.stable.sii e icones em formato desconhecido (ETS2 1.62).
+
+diff --git a/packages/clis/generator/graph/graph.ts b/packages/clis/generator/graph/graph.ts
+index 90b2f82..8a67d17 100644
+--- a/packages/clis/generator/graph/graph.ts
++++ b/packages/clis/generator/graph/graph.ts
+@@ -128,6 +128,9 @@ export function generateGraph(
+     map === 'usa'
+       ? toAtsDlcGuards(AtsSelectableDlcs)
+       : toEts2DlcGuards(Ets2SelectableDlcs);
++  // Central ATS: aceita também DLCs novas que a ferramenta ainda não conhece (o jogo instalado tem elas)
++  for (const p of prefabs.values()) guards.add(p.dlcGuard);
++  for (const r of roads.values()) guards.add(r.dlcGuard);
+   for (const [key, prefab] of prefabs) {
+     if (!guards.has(prefab.dlcGuard)) {
+       prefabs.delete(key);
+diff --git a/packages/clis/parser/game-files/def-parser.ts b/packages/clis/parser/game-files/def-parser.ts
+index 4094551..f901f33 100644
+--- a/packages/clis/parser/game-files/def-parser.ts
++++ b/packages/clis/parser/game-files/def-parser.ts
+@@ -238,7 +238,15 @@ export function parseDefFiles(entries: Entries, application: 'ats' | 'eut2') {
+       const json = convertSiiToJson(`def/world/${f}`, entries, PrefabSiiSchema);
+       processPrefabJson(json, entries).forEach((v, k) => prefabs.set(k, v));
+     } else if (f.startsWith('model')) {
+-      const json = convertSiiToJson(`def/world/${f}`, entries, ModelSiiSchema);
++      // Central ATS: o ETS2 1.62 traz def/world/model.stable.sii, que começa com um texto comum (não é
++      // SII). Um arquivo de modelos assim não derruba a leitura do mapa inteiro: é pulado com um aviso.
++      let json;
++      try {
++        json = convertSiiToJson(`def/world/${f}`, entries, ModelSiiSchema);
++      } catch {
++        logger.warn(`pulando def/world/${f}: não está no formato SII`);
++        continue;
++      }
+       const { buildings, vegetation: _vegetation } = processModelJson(
+         json,
+         entries,
+@@ -417,14 +425,10 @@ function processSpeedLimitJson(obj: SpeedLimitsSii) {
+   const { laneSpeedClass, limit, maxLimit, urbanLimit } =
+     obj.countrySpeedLimit['.speed_limit.truck'];
+ 
+-  // HACK: extra validation that isn't expressed in schema
+-  assert(
+-    [limit, maxLimit, urbanLimit].every(
+-      array => array.length === laneSpeedClass.length,
+-    ),
+-  );
++  // Central ATS: no ATS 1.61 alguns países têm listas de tamanhos diferentes; usa só o que bate
++  const n = Math.min(limit.length, maxLimit.length, urbanLimit.length, laneSpeedClass.length);
+ 
+-  return laneSpeedClass.reduce((obj, className, index) => {
++  return laneSpeedClass.slice(0, n).reduce((obj, className, index) => {
+     obj[toLaneSpeedClass(className)] = {
+       limit: limit[index],
+       maxLimit: maxLimit[index],
+diff --git a/packages/clis/parser/game-files/map-files-parser.ts b/packages/clis/parser/game-files/map-files-parser.ts
+index b65d4c8..f9f59bb 100644
+--- a/packages/clis/parser/game-files/map-files-parser.ts
++++ b/packages/clis/parser/game-files/map-files-parser.ts
+@@ -404,7 +404,13 @@ function parseIconMatFiles(map: 'usa' | 'europe', entries: Entries) {
+     // .dds pixel data. Assume that the concrete instance of the FileEntry for
+     // the .tobj file is an ScsArchiveTobjFile, whose .read() returns a complete
+     // header-ful .dds file.
+-    pngs.set(key, parseDds(tobj.read(), sdfAuxData.get(key)));
++    // Central ATS: o ETS2 1.62 tem ícone num formato de imagem que este leitor não conhece; um ícone
++    // assim é pulado (a Central só usa o nome dos ícones), em vez de derrubar a leitura do mapa
++    try {
++      pngs.set(key, parseDds(tobj.read(), sdfAuxData.get(key)));
++    } catch (e) {
++      logger.warn('pulando a imagem de', tobjPath, String(e));
++    }
+   }
+ 
+   const mapPngs = [0, 1, 2, 3].map(i =>

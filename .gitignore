@@ -1,0 +1,30 @@
+# Mapa gerado no PC de cada um (tem dados do jogo e das DLCs de quem gerou): nunca vai para o repositório
+public/mapa/ats.bin
+public/mapa/locais.json
+public/_ver.mp4
+
+# Pacote pronto para instalar (sai do compilar.bat)
+dist/
+
+# Dependências baixadas à parte (veja o README)
+nativo/deps/
+
+# Build e relatórios
+build/
+out/
+logs/
+*.log
+celular_endereco.txt
+celular_escolha.txt
+
+# Windows / editores
+Thumbs.db
+desktop.ini
+.vs/
+.vscode/
+*.user
+
+# zip do release (vai para o GitHub Releases, nao para o codigo)
+release/
+public/mapa/ets2.bin
+public/mapa/locais-ets2.json

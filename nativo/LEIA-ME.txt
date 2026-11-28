@@ -1,0 +1,276 @@
+CENTRAL DE CABINE 0.8.1 (BETA) - central multimidia estilo Android Auto para ATS e ETS2
+===============================================================================
+
+Aparece na tela do GPS dentro da cabine (American Truck Simulator e Euro Truck Simulator 2):
+mapa com rota, rotatorias e voz, Spotify, YouTube, radios e os apps do seu celular Android.
+Tambem funciona como app no Windows e no tablet pelo Wi-Fi.
+Projeto independente, sem ligacao com a SCS Software.
+
+
+NOVIDADES DA 0.8.1
+  - Entrega reconhecida de novo: o cartao mostra o destino e as manobras (o plugin lia um campo
+    que a configuracao do job nao tem, entao ficava sempre "Sem entrega")
+  - Calibracao: numeros da grade legiveis, a lista mostra a tela inteira do caminhao e a linha
+    e gravada no caminhao certo
+  - Bronco, F-150 e Western Star 5700XE: a tela do caminhao nao e mais tomada pelo acessorio
+    (sem duplicar nem ficar preta), e a tela inteira do 5700XE usa a faixa visivel
+  - F8 funciona com a Central por cima e o log diz o motivo quando a tela extra nao aparece
+  - Voz e avisos sem atraso (a interface nao para mais de desenhar escondida)
+  - Moeda segue o jogo (US$ no ATS, euro no ETS2) e pode ser fixada em Ajustes > Viagem
+
+NOVIDADES DA 0.8.0
+  - Nome novo: Central de Cabine. E o mesmo app e o mesmo mod: o mod ativado continua ativado,
+    nada de reconfigurar o perfil, e os atalhos antigos saem sozinhos na atualizacao
+  - Aviso de versao nova: a Central consulta sozinha ao abrir e mostra no balao do icone e em
+    Ajustes > Instalacao, com o botao "Baixar". Ela nao instala nada sozinha
+  - Icone do mod e imagens do instalador com o nome novo
+
+NOVIDADES DA 0.7.4
+  - Ligar/desligar mais bonito: o logo da Central gira num anel colorido ao ligar e a tela escurece
+    devagar ao desligar (tira a ignicao), sem aquele corte seco que parecia travamento
+  - Icones do Android Auto acompanham o tamanho da tela (crescem no painel grande e cabem na tela
+    pequena da cabine, sem estourar o card)
+  - Orientacao da tela: botao "Auto-corrigir" tira o "de cabeca para baixo" sozinho em qualquer caminhao
+  - Ajustes de design: ícones com o mesmo canto arredondado em toda a Central, titulos no mesmo
+    tamanho proporcional e um brilho suave ao tocar nos botoes
+
+NOVIDADES DA 0.7.3 (ATS 1.62.2 / ETS2 1.62.3)
+  - Teclado: digitando na Central, o caminhao nao recebe mais as teclas (o jogo atualizado lia o
+    teclado por outro caminho)
+  - Tela inteira: depois de religar o caminhao, a Central volta para a tela de midia se tiver ido
+    para o painel de instrumentos (Volvo FH 2024)
+  - Onibus da DLC de onibus (Scania Touring, MAN Lion's 2024, Volvo 9700 2023) e Volvo VNL 2018 /
+    VNR Electric do ATS: a Central cobre a tela do veiculo no lugar e tamanho certos, tambem ao religar
+  - Tela dividida com mais formatos: grade com 4 apps, 3 colunas e mais tamanhos prontos
+  - Modo tela na cabine: o botao "Ampliar" nao tapa mais o X que fecha o teclado da tela
+  - A Steam nao fica mais achando que o jogo esta aberto depois de fechar (o servidor do adb do
+    celular agora fecha junto com a Central)
+  - Instalador novo, em janelas (sem o cmd): escolhe os jogos, cria os atalhos e desinstala pelo
+    Windows (Configuracoes > Apps). A Central ganhou icone proprio
+
+NOVIDADES DA 0.7.2
+  - Som 3D da cabine (Ajustes > Som e voz > Equalizador): alto-falantes nas portas e no sleeper; o som
+    acompanha para onde voce vira a cabeca no jogo
+  - Volume pela velocidade e "abaixar quando a voz fala" agora mexem na musica da propria Central
+  - O app do Spotify do PC fica de fora da Central: ela toca e controla so o Spotify de dentro dela
+  - YouTube: um toque na tela troca entre o app do celular e o YouTube do PC
+  - Mapa de mod (RBR e outros): a Central passa sozinha para o mapa do jogo onde o mapa dela nao tem estrada
+  - DAF 2021: a Central nao vai mais para o painel de instrumentos depois de religar o caminhao
+  - Gerador do mapa em prioridade minima (nao disputa o processador com o jogo)
+
+NOVIDADES DA 0.7.1
+  - Apple Music de verdade na Central (site oficial, login na pagina da Apple): icone proprio em
+    Todos os apps e a chave "Spotify | Apple Music" no player
+  - Teclado da tela do YouTube abre e fecha no mesmo botao; Esc fecha o teclado
+  - Equalizador nao deixa mais o som mudo nas previas do Apple Music
+  - Na cabine os botoes do player nao tapam mais as janelas do site
+
+NOVIDADES DA 0.7
+  - Rotatorias no ATS e no ETS2, pelos cruzamentos do proprio jogo ("na rotatoria, saia a direita")
+  - Rota seguindo as curvas da estrada; curva da estrada nao vira mais aviso de "vire"
+  - Zoom do mapa estavel (cidade, estrada, rodovia); cartao da curva menor na cabine
+  - Spotify com botoes grandes (anterior, tocar, proxima); equalizador nao desliga mais sozinho
+  - Celular: rodinha e arrastar rolam os apps; som dos apps no PC; QR grande no meio do jogo
+  - DAF 2021 / XD e Renault E-Tech T: a Central na tela inteira do caminhao
+  - Quem vem da 0.6: gere o mapa de novo (Ajustes > Navegacao > Gerar mapa) para ter as rotatorias
+
+
+O QUE TEM NA PASTA
+  CentralATS.exe          o app da central
+  ui\                     a interface do app (nao apague)
+  central_ats_plugin.dll  plugin do jogo: le os dados do caminhao pelo SDK oficial da SCS
+  central_ats_screen.dll  desenha a central na tela do GPS da cabine
+  central_ats_tela.scs    mod que prepara a tela do GPS para a central
+  jogo\                   copia do que vai dentro dos jogos (Ajustes > Instalacao usa)
+  mapa\                   gerador do mapa completo (TruckSim Maps, GPL-3.0)
+  scrcpy\                 mostra os apps do celular (codigo aberto, github.com/Genymobile/scrcpy)
+  instalar.bat            instala tudo sozinho (o CentralATS-Setup.exe roda ele)
+
+
+PRECISA
+  - Windows 10/11 64 bits e o Microsoft Edge WebView2 Runtime (ja vem no Windows 11)
+  - American Truck Simulator ou Euro Truck Simulator 2, versao 1.62 (Steam)
+  - Opcional: celular Android 10 ou mais novo (Wi-Fi: Android 11 ou mais novo)
+  - Opcional: uns 16 GB de RAM para gerar o mapa completo (o Node.js a Central baixa sozinha)
+
+
+COMO INSTALAR
+  1. Feche o jogo.
+  2. Abra o CentralATS-Setup.exe (ou, com a pasta extraida, de dois cliques em instalar.bat).
+     Ele acha o ATS/ETS2 na Steam, copia os plugins para <jogo>\bin\win_x64\plugins\,
+     instala o app, cria o atalho "Central de Cabine" e abre a Central.
+     O Windows pode avisar que o arquivo nao e reconhecido (SmartScreen): clique em
+     "Mais informacoes" > "Executar assim mesmo". O instalador ainda nao tem assinatura paga.
+     Se em vez do aviso nao abrir nada, o Smart App Control esta ligado (so acontece em
+     instalacao limpa do Windows 11): desligue em Configuracoes > Privacidade e seguranca >
+     Seguranca do Windows > Controle de aplicativo e navegador > Smart App Control. Ele nao
+     aceita exclusao e nao volta sem reinstalar o Windows.
+  3. Abra o jogo. No Gerenciador de Mods, ative "Central de Cabine - tela da cabine" > Confirmar.
+  4. Na primeira vez o jogo avisa que detectou um plugin do SDK ("Advanced SDK features").
+     Clique em OK. Isso e normal para plugins de telemetria.
+  5. Entre no caminhao: a tela do GPS do painel mostra a central.
+
+  Depois de atualizar o jogo ou a Central, ou se o jogo estiver fora da Steam:
+  Ajustes > Instalacao mostra cada jogo (versao, plugins, mod, mod ativado) e instala ou
+  atualiza com um clique. A Central avisa sozinha quando algum jogo ficou desatualizado.
+
+  Versao nova da Central: ela consulta sozinha ao abrir (e no botao "Verificar
+  atualizacao" em Ajustes > Instalacao) e avisa no balao do icone, com o botao
+  "Baixar". Ela nao instala nada sozinha: voce baixa, fecha o jogo e roda o novo
+  instalador.
+
+  A Central abre sozinha com o jogo (so o icone perto do relogio do Windows) e fecha
+  uns segundos depois que o jogo fechar. Para nao abrir sozinha, crie
+  central_ats_plugin.ini ao lado da DLL com a linha:  abrir=0
+
+
+TECLAS
+  INSERT     modo tela: o mouse vira um cursor redondo na tela do GPS
+             (de novo: vai para o celular no suporte, se tiver; de novo: desliga)
+  Esc        sai do modo tela
+  F8         liga / desliga a tela extra presa na cabine
+  F9         posiciona a tela extra (veja TELA EXTRA)
+  Ctrl+1     mostra a central por cima do jogo / esconde e volta para o jogo
+  Bandeja    o icone perto do relogio abre a central em janela ou fecha o app
+
+  Para a central aparecer por cima do jogo, use o jogo em "Janela em tela cheia"
+  (Opcoes > Graficos) ou em janela. Em tela cheia exclusiva o Windows pode esconder.
+
+
+MEXER NA TELA DA CABINE ("MODO TELA")
+  Dentro do caminhao, aperte INSERT: aparece um cursor redondo na tela do GPS e o mouse
+  passa a mexer nele (a camera fica parada).
+  - Clique rapido: toca na central.
+  - Segurar o botao e arrastar, ou a rodinha do mouse: rola as listas.
+  - Clicou num campo de texto (busca de radio, YouTube, destino)? O teclado do PC digita
+    nele, e o caminhao nao recebe as teclas enquanto isso.
+  - INSERT de novo (ou Esc) volta o mouse para a camera.
+
+  Zoom fixo na tela: em Opcoes > Jogo > Camera, "Modo de zoom da camera interna" = Alternar.
+  Um clique da zoom e ele fica; outro clique tira.
+
+  Letras maiores na cabine: Ajustes > Tela e aparencia > Tamanho das letras na cabine.
+  Todos os caminhoes originais do ATS ja vem com a area da tela certa.
+  Caminhao de mod com a central fora do lugar: Ajustes > Na tela do jogo > Calibrar.
+  O GPS mostra uma grade com numeros; digite o numero dos cantos e salve.
+
+  Opcoes em central_ats_screen.ini (ao lado da DLL, uma por linha):
+    tecla=0x2D          tecla do modo tela (0x2D = Insert, 0x77 = F8, 0x24 = Home)
+    sensibilidade=1.0   maior = cursor mais rapido
+    rodinha=jogo        a rodinha volta para o jogo em vez de rolar a central
+    truckersmp=permitir a tela da cabine funciona tambem no TruckersMP (por sua conta)
+
+  Se a tela do GPS continuar normal, use Ajustes > Sistema > "Gerar relatorio" (veja ALGO DEU ERRADO).
+  Caminhoes de mods podem usar outra tela e nao funcionar ainda.
+
+
+SEGUNDA TELA
+  Com o acessorio "GPS de celular" ou "navegador portatil" na cabine, ele pode mostrar
+  outra pagina da central (ex.: mapa no painel e musica no suporte).
+  Ajustes > Segunda tela. No modo tela, o segundo INSERT leva o cursor para ele, e o
+  botao "Ampliar" mostra a pagina grande no meio do jogo.
+
+
+TELA EXTRA (PRESA NA CABINE)
+  Uma tela a mais com a Central, que voce poe onde quiser dentro da cabine.
+  F8 liga/desliga. F9 posiciona: a tela fica na frente do seu olhar (mexa o mouse para
+  escolher o lugar) e:
+    A / D  gira       W / S  inclina       Q / E  aproxima / afasta
+    rodinha  tamanho  Enter  fixa          Esc  cancela      Alt+Q  volta ao lugar padrao
+  Cada caminhao guarda a sua. Ela e desenhada por cima da imagem do jogo: o volante e os
+  bracos nao passam na frente dela. Some sozinha na camera de fora.
+  Se ela "escorregar" ao virar a cabeca: tela_extra_fov=50 no central_ats_screen.ini
+  (ajuste o numero ate ela ficar parada).
+  Se o F8 nao fizer nada: o jogo tem que estar na frente (ou a Central por cima, Ctrl+1) e voce
+  dentro da cabine com o mapa no GPS. Quando o F8 liga, o central_ats_screen.log diz o que faltou
+  (sem telemetria, sem a tela do jogo ou Central fechada).
+
+
+CARROS DA DLC ROAD TRIP (FORD)
+  Na F-150 e no Bronco a Central ocupa a tela inteira do carro (sem a interface da Ford);
+  o painel de instrumentos continua original. Ao ligar o carro, a tela da Ford pode
+  aparecer uns segundos ate a Central entrar.
+
+
+MAPA
+  Ajustes > Navegacao > Mapa:
+  - Do proprio jogo: mostra o mapa e a rota que o GPS do jogo desenha. Nao le os arquivos
+    do jogo. E o que funciona logo depois de instalar.
+  - Da Central: rota ate a entrega, proxima curva, postos, plano de viagem e destino livre.
+    Gere uma vez: Ajustes > Navegacao > "Gerar mapa" (uns 3 minutos e uns 16 GB de RAM).
+    Sem o Node.js no PC, a Central baixa o oficial (nodejs.org, uns 30 MB, conferido)
+    so para isso; nada e instalado no Windows. Rode de novo depois de atualizar o jogo
+    ou comprar DLC de mapa. O mapa e feito a partir do SEU jogo e fica cifrado e travado
+    a este PC: copiado para outro, nao abre.
+    O gerador usa o TruckSim Maps (GPL-3.0), na pasta mapa\ com a licenca dele.
+
+
+CELULAR ANDROID (apps no painel)
+  Mostra os apps do celular (WhatsApp, Waze, Spotify, ligacoes) no painel e na cabine.
+  Eles abrem numa tela extra do celular, entao o celular continua livre.
+  1. Celular: Configuracoes > Sobre o telefone > toque 7x em "Numero da versao".
+     Depois: Opcoes do desenvolvedor > ative "Depuracao USB".
+     Xiaomi/POCO: ligue tambem "Depuracao USB (configuracoes de seguranca)".
+  2. Pelo cabo: ligue o USB e aceite "Permitir depuracao USB" no celular.
+     Sem cabo: Ajustes > Celular > "Conectar sem fio (QR code)" e leia o QR em
+     Opcoes do desenvolvedor > Depuracao por Wi-Fi > Parear com QR code.
+     Se o QR nao funcionar (rede do Windows como "Publica"), use o pareamento com codigo.
+  3. A Central conecta sozinha e reconecta se cair.
+
+  Ajustes > Celular tambem tem:
+  - Desconectar: solta o celular e nao reconecta sozinho ate voce tocar em Conectar.
+  - Conectar outro celular: solta o atual e abre o QR para o novo.
+  - Com dois celulares ligados, uma lista para escolher qual usar.
+  - Mensagens e ligacoes na tela, e leitura das mensagens em voz alta.
+
+
+SPOTIFY
+  Ajustes > Contas > Spotify: o login e feito na pagina oficial do Spotify (a Central
+  nunca ve sua senha). Depois aparecem suas playlists, musicas curtidas, podcasts, aleatorio,
+  repetir e "+ fila" (toca depois da atual, Premium).
+  - Premium: toca direto pela Central.
+  - Gratis: a musica abre no app do Spotify do PC.
+  Sem login, a central ainda controla o que estiver tocando no PC (Spotify, YouTube Music,
+  Deezer, players do navegador) com capa, tempo e botoes.
+
+
+YOUTUBE
+  Ajustes > Contas > "YouTube no carro":
+  - Pelo celular (padrao): abre no app do YouTube do celular, na tela do painel.
+  - Pelo PC: o site de verdade dentro da central ("Entrar no YouTube" faz o login).
+  A busca tem teclado na tela e as pesquisas recentes; no modo tela, o teclado do PC tambem funciona.
+
+
+RADIOS
+  Abas Brasil, Country EUA e as radios do proprio jogo.
+  Botao "Som": Normal, Mais grave, Voz, Estrada (equalizador). Algumas radios nao deixam
+  equalizar; nelas o som fica normal.
+
+IDIOMA
+  Ajustes > Tela e aparencia > Idioma / Language: Portugues ou English.
+  A voz e os comandos de voz continuam em portugues.
+
+
+COMANDO DE VOZ
+  Botao do microfone (ou um botao do volante, em Ajustes > Botoes do volante):
+  "proxima musica", "abrir o mapa", "pesquisar no YouTube"...
+  A pesquisa falada livre precisa de "Reconhecimento de fala online" ligado no Windows
+  (Configuracoes > Privacidade > Fala).
+
+
+ALGO DEU ERRADO?
+  Ajustes > Sistema > "Gerar relatorio": junta numa pasta da Area de Trabalho os relatorios
+  da Central, do celular, da tela da cabine e do jogo. Senhas e logins nao vao junto.
+  Mande essa pasta para quem estiver ajudando.
+
+
+DESINSTALAR
+  Rode no Prompt de Comando:  instalar.bat -Desinstalar
+
+
+AVISOS
+  - Contato: centraldegabine@gmail.com
+  - Os dados do jogo vem do SDK oficial de telemetria da SCS. Nenhum arquivo do jogo vai
+    no pacote, e a Central nao manda nada para a SCS.
+  - TruckersMP: a tela da cabine se desliga sozinha quando o TruckersMP esta aberto (nao mexe
+    no desenho do jogo online). O app, o celular e o plugin de telemetria continuam.

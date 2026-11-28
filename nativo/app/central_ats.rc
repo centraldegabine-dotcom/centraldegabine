@@ -1,0 +1,40 @@
+// Central de Cabine - recursos do CentralATS.exe: ícone (Explorer, atalhos, janela e bandeja) e versão
+// (Propriedades > Detalhes do arquivo). O ícone sai do gerar_icone_app.ps1.
+#include <winver.h>
+
+// o primeiro ícone é o do arquivo no Explorer; a janela usa o 1 e a bandeja o "APPICON"
+1 ICON "central_ats.ico"
+APPICON ICON "central_ats.ico"
+
+#ifndef CENTRAL_VERSAO_NUM
+#define CENTRAL_VERSAO_NUM 0,8,1,0
+#define CENTRAL_VERSAO_TXT "0.8.1-beta"
+#endif
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION CENTRAL_VERSAO_NUM
+PRODUCTVERSION CENTRAL_VERSAO_NUM
+FILEFLAGSMASK 0x3fL
+FILEFLAGS 0x0L
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "041604b0"
+    BEGIN
+      VALUE "CompanyName", "Central de Cabine"
+      VALUE "FileDescription", "Central de Cabine - central multimidia para ATS e ETS2"
+      VALUE "FileVersion", CENTRAL_VERSAO_TXT
+      VALUE "InternalName", "CentralATS"
+      VALUE "OriginalFilename", "CentralATS.exe"
+      VALUE "ProductName", "Central de Cabine"
+      VALUE "ProductVersion", CENTRAL_VERSAO_TXT
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0416, 1200
+  END
+END

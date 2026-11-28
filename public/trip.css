@@ -1,0 +1,337 @@
+/* Central ATS - Viagem, Painel do motorista, velocidade por cima dos apps e Ajustes estilo central de carro */
+
+/* ---------- Ícones novos ---------- */
+.ico-trip  { background: #1e8e3e; --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 3a1 1 0 0 1 1 1v5.6l3.7 2.2-1 1.7L11 12.7V6a1 1 0 0 1 1-1zM8 21h8v2H8z'/%3E%3C/svg%3E"); }
+.ico-drive { background: #c5221f; --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 4a10 10 0 0 0-10 10c0 2 .6 3.9 1.6 5.4l1.7-1A8 8 0 1 1 18.7 18.4l1.7 1A10 10 0 0 0 12 4zm4.2 4.4-5 5a1.8 1.8 0 1 0 2.5 2.5l2.5-7.5z'/%3E%3C/svg%3E"); }
+.g-bed   { --g: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 6h2v7h6V8h7a3 3 0 0 1 3 3v8h-2v-3H5v3H3zm5 1.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z'/%3E%3C/svg%3E"); }
+.g-clock { --g: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 5v5.4l4 2.4-1 1.7-5-3V7z'/%3E%3C/svg%3E"); }
+.nav-foot b.late { color: var(--red); }
+
+/* ---------- Viagem ---------- */
+#view-trip { background: var(--surface); }
+.trip { height: 100%; display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; }
+.trip-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.trip-title { min-width: 0; }
+.trip-route { font-size: 22px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trip-pane { display: none; flex: 1; min-height: 0; flex-direction: column; gap: 12px; overflow: auto; }
+.trip-pane.on { display: flex; }
+.trip-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.tcard { background: var(--surface-2); border-radius: 20px; padding: 14px 16px; border: 2px solid transparent; }
+.tcard.good { border-color: rgba(52, 168, 83, .55); }
+.tcard.bad { border-color: var(--red); }
+.tc-k { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.tc-k .glyph { width: 18px; height: 18px; color: var(--accent); }
+.tc-big { font-size: 26px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.tcard.bad .tc-big { color: var(--red); }
+.tc-detail { color: var(--muted); font-size: 13px; min-height: 2.6em; }
+.trip-stats, .hist-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.trip-stats > div, .hist-totals > div { background: var(--surface-2); border-radius: 16px; padding: 10px 12px; display: flex; flex-direction: column; min-width: 0; }
+.trip-stats b, .hist-totals b { font-size: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trip-stats span, .hist-totals span { color: var(--muted); font-size: 12px; }
+.hist-list { display: flex; flex-direction: column; gap: 6px; }
+.hist-item { display: flex; gap: 12px; align-items: center; background: var(--surface-2); border-radius: 16px; padding: 10px 14px; }
+.hist-item.cancel { opacity: .7; }
+.hi-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.hi-main b, .hi-main span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hi-main span, .hi-num span { color: var(--muted); font-size: 13px; }
+.hi-num { text-align: right; display: flex; flex-direction: column; flex: none; }
+.hi-num b { color: #1e8e3e; }
+html:not([data-theme="light"]) .hi-num b { color: #81c995; }
+.hist-item.cancel .hi-num b { color: var(--red); }
+
+/* resumo da entrega */
+.trip-sum { position: absolute; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(0,0,0,.45); }
+.trip-sum[hidden] { display: none; }
+.ts-box { background: var(--surface); border-radius: 24px; padding: 18px 22px; width: min(620px, 94%); box-shadow: 0 14px 40px rgba(0,0,0,.5); display: flex; flex-direction: column; gap: 12px; animation: hu-in-call .3s var(--ease); }
+.ts-head { display: flex; gap: 12px; align-items: center; }
+.ts-head b { font-size: 21px; }
+.ts-ico { font-size: 30px; }
+.ts-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ts-grid > div { background: var(--surface-2); border-radius: 14px; padding: 8px 12px; display: flex; flex-direction: column; }
+.ts-grid b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.ts-grid span { color: var(--muted); font-size: 12px; }
+.ts-box .pill-btn { align-self: flex-end; }
+
+/* ---------- Painel do motorista ---------- */
+#view-drive { background: #08090b; color: #e8eaed; }
+.drive { height: 100%; display: grid; grid-template-columns: 1fr minmax(150px, .7fr) 1fr minmax(200px, .9fr); gap: 14px; align-items: center; padding: 14px 18px; }
+.dv-gauge { position: relative; aspect-ratio: 1; width: 100%; max-height: 100%; justify-self: center; }
+.dv-gauge svg { width: 100%; height: 100%; display: block; }
+.dv-gauge path { fill: none; stroke-linecap: round; stroke-width: 13; }
+.dv-track { stroke: #24272b; }
+.dv-fill { stroke: var(--accent); transition: stroke-dasharray .25s linear; }
+.dv-fill.over { stroke: #ea4335; }
+.dv-fill.rpm { stroke: #e8eaed; }
+.dv-gauge .dv-red { stroke: rgba(234, 67, 53, .55); stroke-linecap: butt; }
+.dv-gauge .dv-limit-mark { stroke: #fff; stroke-width: 20; stroke-linecap: butt; }
+.dv-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-top: 4%; }
+.dv-center b { font-size: clamp(30px, 6.2vw, 74px); line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dv-center b.over { color: #f28b82; }
+.dv-center span { color: #9aa0a6; font-size: 14px; }
+.dv-cruise { display: flex; align-items: center; gap: 4px; color: #81c995; font-weight: 600; margin-top: 4px; }
+.dv-cruise[hidden] { display: none; }
+.dv-cruise .glyph { width: 18px; height: 18px; }
+.dv-limit { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%) scale(.78); transform-origin: bottom center; }
+.dv-mid { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
+.dv-gear { font-size: clamp(54px, 9vw, 110px); font-weight: 700; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
+.dv-gear-sub { color: #9aa0a6; font-size: 13px; }
+.dv-pedals { width: 100%; display: flex; flex-direction: column; gap: 6px; }
+.dv-pedals > div { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: #9aa0a6; }
+.dv-pbar { height: 7px; border-radius: 6px; background: #24272b; overflow: hidden; }
+.dv-pbar > div { height: 100%; width: 0; background: #34a853; transition: width .2s; }
+.dv-pbar.brake > div { background: #ea4335; }
+.dv-ind { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+.dv-chip { font-size: 12px; font-weight: 700; padding: 3px 7px; border-radius: 8px; background: #1a1c1f; color: #4a4e53; }
+.dv-chip[hidden] { display: none; }
+.dv-chip.on.green { background: rgba(52,168,83,.2); color: #81c995; }
+.dv-chip.on.red { background: rgba(234,67,53,.22); color: #f28b82; }
+.dv-chip.on.amber { background: rgba(251,188,4,.2); color: #fdd663; }
+.dv-chip.on.blue { background: rgba(66,133,244,.25); color: #8ab4f8; }
+.dv-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.dv-row { background: #15171a; border-radius: 14px; padding: 8px 12px; display: grid; grid-template-columns: 1fr auto; align-items: center; }
+.dv-row[hidden] { display: none; }
+.dv-row span, .dv-pair span { color: #9aa0a6; font-size: 12px; }
+.dv-row b, .dv-pair b { font-variant-numeric: tabular-nums; }
+.dv-row .bar { grid-column: 1 / -1; margin: 6px 0 0; background: #24272b; }
+.dv-pair { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.dv-pair > div { background: #15171a; border-radius: 14px; padding: 7px 10px; display: flex; flex-direction: column; min-width: 0; }
+.dv-pair b.warn, .dv-row b.warn { color: #fdd663; }
+
+/* ---------- Velocidade por cima dos outros apps ---------- */
+.speed-chip { position: absolute; right: 22px; bottom: 22px; z-index: 55; display: flex; align-items: center; gap: 8px; pointer-events: none;
+  background: rgba(20,21,23,.88); color: #fff; border-radius: 999px; padding: 4px 6px 4px 16px; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+.speed-chip[hidden] { display: none; }
+.speed-chip b { font-size: 26px; font-variant-numeric: tabular-nums; }
+.speed-chip span { font-size: 12px; opacity: .75; margin-right: 6px; }
+.speed-chip.over b { color: #f28b82; }
+/* placa pequena: só o número (sem o "SPEED LIMIT", que fica ilegível nesse tamanho) */
+.speed-chip .sc-limit { width: 40px; height: 44px; font-size: 20px; border-width: 2px; outline-width: 2px; place-items: center; padding: 0; animation: none; }
+.speed-chip .sc-limit::before { display: none; }
+.speed-chip .sc-limit.metric { width: 42px; height: 42px; border-width: 4px; font-size: 18px; }
+.speed-chip.over { box-shadow: 0 0 0 3px #ea4335, 0 4px 14px rgba(0,0,0,.45); }
+
+/* barra lateral com 6 apps em tela baixa: ícones menores para não cobrir o relógio */
+@media (max-height: 620px) and (min-width: 761px) {
+  .rail-apps { gap: 4px; }
+  .app .ico { width: 40px; height: 40px; }
+}
+@media (max-height: 540px) and (min-width: 761px) {
+  .rail-clock { font-size: 15px; }
+  .rail-icons { display: none; }
+  .app { padding: 2px; }
+  .app .ico { width: 36px; height: 36px; }
+  .rail-btn { height: 34px; }
+}
+
+/* ---------- Ajustes estilo central de carro ---------- */
+#view-settings { padding: 0; overflow: hidden; }
+.cfg { display: grid; grid-template-columns: minmax(190px, 250px) 1fr; height: 100%; }
+.cfg-nav { background: var(--surface-2); padding: 14px 10px; display: flex; flex-direction: column; gap: 4px; overflow: auto; }
+.cfg-nav button { border: 0; background: transparent; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px;
+  text-align: left; font-weight: 600; font-size: 15px; color: var(--text); }
+.cfg-nav button.on { background: var(--surface); box-shadow: inset 3px 0 0 var(--accent); }
+.cfg-ico { width: 34px; height: 34px; border-radius: 11px; background: var(--c); color: #fff; display: grid; place-items: center; font-size: 17px; flex: none; }
+.settings.cfg-body { overflow: auto; padding: 20px 22px; max-width: none; }
+.cfg-pane { display: none; max-width: 720px; }
+.cfg-pane.on { display: block; }
+.row input[type=range] { width: 42%; accent-color: var(--accent); }
+.row input.num { width: 90px; background: var(--surface-3); border: 0; border-radius: 12px; padding: 8px 10px; text-align: right; }
+.swatches { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.settings .swatches button { width: 30px; height: 30px; padding: 0; border-radius: 50%; background: var(--sw); border: 3px solid transparent; }
+.settings .swatches button.on { border-color: var(--text); }
+
+@media (max-width: 760px) {
+  .trip-grid, .trip-stats, .hist-totals, .ts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .drive { grid-template-columns: 1fr 1fr; overflow: auto; }
+  .cfg { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .cfg-nav { flex-direction: row; overflow-x: auto; }
+  .cfg-nav button { white-space: nowrap; }
+}
+/* tela baixa (cabine, sobreposição): mais compacto */
+@media (max-height: 620px) and (min-width: 761px) {
+  .trip { padding: 10px 12px; gap: 8px; }
+  .trip-route { font-size: 17px; }
+  .tcard { padding: 9px 12px; border-radius: 16px; }
+  .tc-big { font-size: 19px; }
+  .tc-detail { font-size: 12px; min-height: 0; }
+  .trip-stats b, .hist-totals b { font-size: 16px; }
+  .trip-stats > div, .hist-totals > div { padding: 6px 10px; }
+  .drive { padding: 8px 10px; gap: 8px; }
+  .dv-row, .dv-pair > div { padding: 5px 9px; }
+  .cfg-nav button { padding: 7px 9px; font-size: 13px; gap: 8px; }
+  .cfg-ico { width: 26px; height: 26px; font-size: 14px; border-radius: 8px; }
+}
+html.cabin .speed-chip { right: 10px; bottom: 10px; }
+html.cabin .speed-chip b { font-size: 20px; }
+
+/* ---------- Cartões novos da tela inicial ---------- */
+.dash-side > [hidden] { display: none !important; }
+.mini-card { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; cursor: pointer; min-height: 0; }
+.mini-k { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .05em; }
+.mini-rows { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow: hidden; }
+.mini-rows > div { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.mini-rows .glyph { width: 20px; height: 20px; color: var(--accent); }
+.mini-rows b { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-rows b.bad, .tc-big.bad { color: var(--red); }
+.mini-rows i, .stop-rows i, .map-places i { width: 24px; height: 24px; border-radius: 50%; color: #fff; font-style: normal; font-weight: 800;
+  font-size: 13px; display: grid; place-items: center; flex: none; }
+.mini-rows span:not(.glyph), .stop-rows span { flex: 1; color: var(--muted); font-size: 14px; }
+.eco-big { display: flex; align-items: center; gap: 14px; }
+.eco-big b { font-size: 44px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.eco-big span { color: var(--muted); font-size: 14px; }
+/* celular desligado da tela inicial: volta o painel normal mesmo conectado */
+html.aa-on.aa-home-off .dash { grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); }
+html.aa-on.aa-home-off .dash-side { display: grid; }
+html.aa-on.aa-home-off .aa-card { display: none; }
+
+/* ---------- Paradas ---------- */
+.stop-rows { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.stop-rows > div { display: flex; align-items: center; gap: 8px; }
+.stop-rows b { font-variant-numeric: tabular-nums; }
+.map-places { position: absolute; right: 80px; top: 14px; display: flex; gap: 8px; z-index: 2; pointer-events: none; }
+.map-places[hidden] { display: none; }
+.map-places span { display: flex; align-items: center; gap: 6px; background: var(--surface); border-radius: 999px; padding: 5px 12px 5px 5px;
+  font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,.3); font-variant-numeric: tabular-nums; }
+html.cabin .map-places { right: 56px; top: 8px; }
+html.cabin .map-places span { padding: 3px 9px 3px 3px; font-size: 13px; }
+html.cabin .map-places i { width: 20px; height: 20px; font-size: 11px; }
+
+/* visão do cruzamento: cartão da curva maior */
+#view-map.junction .turn-card { padding: 18px 26px 18px 18px; }
+#view-map.junction .turn-svg { width: 62px; height: 62px; }
+#view-map.junction .tc-main { font-size: 42px; }
+
+/* ---------- Viagem: nota e gráfico ---------- */
+.trip-grid { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.trip-stats > .wide { grid-column: span 3; }
+.trip-stats > .wide b { font-size: 15px; white-space: normal; }
+.hist-chart { background: var(--surface-2); border-radius: 18px; padding: 10px 14px; }
+.hch-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.hch-head .seg button { padding: 5px 12px; font-size: 13px; }
+#hist-canvas { width: 100%; height: 150px; display: block; }
+.hist-best { display: flex; flex-direction: column; gap: 4px; }
+.hist-best:empty { display: none; }
+.hist-best > div { display: flex; justify-content: space-between; gap: 10px; background: var(--surface-2); border-radius: 12px; padding: 7px 12px; }
+.hist-best > div span { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 760px) { .trip-stats > .wide { grid-column: span 2; } }
+
+/* ---------- Na tela do jogo (página transparente por cima do jogo) ---------- */
+.ov-root[hidden] { display: none; }
+html.overlay, html.overlay body { background: transparent !important; }
+html.overlay .shell, html.overlay .pair-modal, html.overlay .trip-sum { display: none !important; }
+.ov-root { position: fixed; inset: 0; pointer-events: none; color: #fff; font-family: "Segoe UI", system-ui, sans-serif; }
+/* HUD: projetado no para-brisa, verde-claro com brilho, fundo quase invisível */
+/* sem caixa: só os números finos, meio transparentes, como reflexo projetado no vidro */
+.ov-hud { position: absolute; left: 50%; top: var(--ov-y, 60%); transform: translate(-50%, -50%) scale(var(--ov-size, .6));
+  display: flex; align-items: center; gap: 18px; opacity: var(--ov-alpha, .6);
+  color: #d9fff0; text-shadow: 0 0 6px rgba(120, 255, 200, .35), 0 0 1px rgba(0, 0, 0, .8); }
+.ov-hud .ov-speed b, .ov-hud .ov-turn b, .ov-hud .ov-gear b { font-weight: 300; }
+.ov-hud .ov-limit { transform: scale(.5); margin: -20px -16px; opacity: .8; }
+.ov-hud[hidden] { display: none; }
+.ov-turn { display: flex; align-items: center; gap: 10px; }
+.ov-turn[hidden] { display: none; }
+.ov-turn .turn-svg { width: 54px; height: 54px; stroke-width: 2.8; filter: drop-shadow(0 0 6px rgba(80, 255, 170, .6)); }
+.ov-turn > div { display: flex; flex-direction: column; line-height: 1.1; }
+.ov-turn b { font-size: 30px; font-weight: 600; }
+.ov-turn span { font-size: 14px; opacity: .85; }
+.ov-speed { display: flex; align-items: baseline; gap: 6px; }
+.ov-speed b { font-size: 66px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.ov-speed b.over { color: #ff8a80; text-shadow: 0 0 12px rgba(255, 80, 60, .7), 0 1px 2px #000; }
+.ov-speed span { font-size: 16px; opacity: .8; }
+.ov-limit { transform: scale(.72); margin: -12px -8px; opacity: .95; }
+.ov-gear { display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.ov-gear b { font-size: 36px; font-weight: 600; }
+.ov-gear span { font-size: 13px; opacity: .85; margin-top: 3px; }
+/* minimapa redondo */
+.ov-map-wrap { position: absolute; width: calc(230px * var(--ov-size, 1)); height: calc(230px * var(--ov-size, 1)); border-radius: 50%;
+  overflow: hidden; border: 3px solid rgba(255, 255, 255, .75); box-shadow: 0 6px 24px rgba(0, 0, 0, .55); background: var(--map-bg); }
+.ov-map-wrap[hidden] { display: none; }
+.ov-map-wrap[data-side="left"] { left: 28px; bottom: 28px; }
+.ov-map-wrap[data-side="right"] { right: 28px; bottom: 32%; }
+.ov-map-wrap[data-side="top-right"] { right: 28px; top: 28px; }
+#ov-map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ov-map-info { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); white-space: nowrap; font-size: 13px; font-weight: 600;
+  background: rgba(0, 0, 0, .6); border-radius: 999px; padding: 2px 10px; }
+.ov-map-info:empty { display: none; }
+/* avisos */
+.ov-note { position: absolute; left: 50%; top: 22px; transform: translateX(-50%) scale(var(--ov-size, 1)); transform-origin: top center;
+  display: flex; align-items: center; gap: 12px; max-width: 520px; padding: 10px 18px 10px 10px; border-radius: 20px;
+  background: rgba(20, 21, 24, .88); box-shadow: 0 8px 26px rgba(0, 0, 0, .5); animation: ov-in .35s ease; }
+.ov-note[hidden] { display: none; }
+@keyframes ov-in { from { opacity: 0; transform: translate(-50%, -30px) scale(var(--ov-size, 1)); } }
+.ov-note-ico { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 21px; background: #333; flex: none; }
+.ov-note b { display: block; font-size: 16px; }
+.ov-note span { font-size: 14px; opacity: .85; }
+
+/* ---------- Diário de bordo ---------- */
+.ts-diary-box[hidden] { display: none; }
+.ts-diary-head { display: flex; justify-content: space-between; align-items: center; }
+.ts-diary { margin: 6px 0 0; max-height: 34vh; overflow: auto; background: var(--surface-2); border-radius: 14px; padding: 10px 12px;
+  font: 13px/1.5 "Segoe UI", system-ui, sans-serif; white-space: pre-wrap; user-select: text; }
+.hist-item { cursor: pointer; }
+.ts-box { max-height: 94%; overflow: auto; }
+
+/* ---------- Plano de viagem ---------- */
+.plan-head { font-size: 16px; color: var(--muted); }
+.plan-head b { color: var(--text); }
+.plan-list { display: flex; flex-direction: column; gap: 6px; }
+.plan-item { display: flex; gap: 12px; align-items: center; background: var(--surface-2); border-radius: 16px; padding: 10px 14px; border-left: 4px solid transparent; }
+.plan-item i { font-style: normal; font-size: 22px; width: 30px; text-align: center; flex: none; }
+.plan-item > div { display: flex; flex-direction: column; min-width: 0; }
+.plan-item span { color: var(--muted); font-size: 13px; }
+.plan-item.fuel { border-left-color: #e8710a; }
+.plan-item.sleep { border-left-color: #7e57c2; }
+.plan-item.bad { border-left-color: var(--red); }
+.plan-item.end { border-left-color: #1e8e3e; }
+
+/* ---------- Recordes ---------- */
+.rec-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rec-grid > div { background: var(--surface-2); border-radius: 16px; padding: 10px 12px; display: flex; flex-direction: column; min-width: 0; }
+.rec-grid b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.rec-grid span { color: var(--muted); font-size: 12px; }
+.rec-grid small { color: var(--muted); font-size: 12px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rec-h { margin: 6px 0 0; font-weight: 500; font-size: 16px; }
+.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.badge-item { display: flex; align-items: center; gap: 8px; background: var(--surface-2); border-radius: 14px; padding: 7px 10px; opacity: .35; filter: grayscale(1); }
+.badge-item.on { opacity: 1; filter: none; }
+.badge-item i { font-style: normal; font-size: 20px; }
+.badge-item span { font-size: 13px; }
+.truck-table { display: flex; flex-direction: column; gap: 4px; }
+.truck-table > div { display: grid; grid-template-columns: 2fr repeat(5, minmax(0, 1fr)); gap: 8px; background: var(--surface-2); border-radius: 12px; padding: 8px 12px; font-size: 14px; }
+.truck-table > div b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.truck-table > .tt-head { background: transparent; color: var(--muted); font-size: 12px; padding-top: 0; padding-bottom: 0; }
+.truck-table > .tt-head b { font-weight: 400; }
+@media (max-width: 760px) { .rec-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- Botões do volante e segunda tela ---------- */
+.joy-btns { display: flex; gap: 6px; flex: none; }
+.lan-box { display: flex; gap: 18px; align-items: center; background: var(--surface-2); border-radius: 20px; padding: 14px 18px; margin-bottom: 8px; }
+.lan-box[hidden] { display: none; }
+.lan-box canvas { width: 160px; height: 160px; image-rendering: pixelated; border-radius: 10px; background: #fff; flex: none; }
+.lan-box p { margin: 0 0 8px; }
+.lan-url { font-size: 22px; font-weight: 700; color: var(--accent); user-select: text; }
+
+/* ---------- Estilos do painel do motorista ---------- */
+.dv-tick { display: none; stroke: #9aa0a6; stroke-width: 2; }
+/* clássico: marcas no ponteiro, fundo grafite, números em âmbar */
+#view-drive.dv-classic { background: radial-gradient(circle at 50% 40%, #1c1d20, #050506); }
+#view-drive.dv-classic .dv-tick { display: inline; }
+#view-drive.dv-classic .dv-fill { stroke: #ffb300; }
+#view-drive.dv-classic .dv-fill.rpm { stroke: #ffb300; }
+#view-drive.dv-classic .dv-fill.over { stroke: #ea4335; }
+#view-drive.dv-classic .dv-track { stroke: #2a2b2e; stroke-width: 6; }
+#view-drive.dv-classic .dv-center b, #view-drive.dv-classic .dv-gear { color: #ffcc80; font-family: "Segoe UI", system-ui; }
+/* minimalista: só velocidade, marcha e limite, bem grandes */
+#view-drive.dv-minimal { background: #000; }
+#view-drive.dv-minimal .drive { grid-template-columns: 1.4fr 1fr; }
+#view-drive.dv-minimal .dv-gauge:nth-of-type(3), #view-drive.dv-minimal .dv-side, #view-drive.dv-minimal .dv-pedals { display: none; }
+#view-drive.dv-minimal .dv-track, #view-drive.dv-minimal .dv-fill { stroke-width: 5; }
+#view-drive.dv-minimal .dv-gauge { width: min(100%, calc(100dvh - 70px)); }
+#view-drive.dv-minimal .drive { overflow: hidden; }
+#view-drive.dv-minimal .dv-center b { font-size: clamp(50px, 10vw, 120px); font-weight: 300; }
+#view-drive.dv-minimal .dv-gear { font-size: clamp(70px, 14vw, 160px); font-weight: 300; color: #fff; }
+/* plano: destino sem carga e mapinha da rota */
+.plan-dest { display: flex; gap: 8px; align-items: center; }
+.plan-dest input { flex: 1; min-width: 0; background: var(--surface-2); color: var(--text); border: 1px solid transparent; border-radius: 999px; padding: 9px 16px; font: inherit; }
+.plan-dest input:focus { outline: none; border-color: var(--accent, #1a73e8); }
+.plan-map { width: 100%; height: 190px; background: var(--surface-2); border-radius: 16px; flex: none; }
