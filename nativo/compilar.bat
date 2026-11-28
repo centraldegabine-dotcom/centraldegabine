@@ -42,8 +42,8 @@ copy /y "%SRC%instalar.ps1" "%DIST%\" >nul
 copy /y "%SRC%LEIA-ME.txt" "%DIST%\" >nul
 rem instalador de um arquivo so (release\CentralATS-Setup.exe): assistente do Inno Setup 6 (janelas, icone,
 rem escolha dos jogos, desinstalar pelo Windows); sem o Inno, o pacote antigo do IExpress (abre o cmd)
-set VERSAO=0.8.1-beta
-set VERSAONUM=0.8.1.0
+set VERSAO=0.8.2-beta
+set VERSAONUM=0.8.2.0
 set ISCC=
 if exist "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" set ISCC=%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe
 if exist "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" set ISCC=%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe

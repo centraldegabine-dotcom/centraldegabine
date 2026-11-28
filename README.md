@@ -1,6 +1,6 @@
 # Central de Cabine
 
-[![Release](https://img.shields.io/badge/release-v0.8.1--beta-orange.svg)](https://github.com/centraldegabine-dotcom/centraldegabine/releases/latest)
+[![Release](https://img.shields.io/badge/release-v0.8.2--beta-orange.svg)](https://github.com/centraldegabine-dotcom/centraldegabine/releases/latest)
 [![Platform](https://img.shields.io/badge/Windows-10%2F11%20x64-lightgrey.svg)](#-requirements)
 [![ATS](https://img.shields.io/badge/American%20Truck%20Simulator-1.62-blue.svg)](https://store.steampowered.com/app/270880/American_Truck_Simulator/)
 [![ETS2](https://img.shields.io/badge/Euro%20Truck%20Simulator%202-1.62-blue.svg)](https://store.steampowered.com/app/227300/Euro_Truck_Simulator_2/)
@@ -12,7 +12,7 @@ It also runs as a Windows app (second monitor or on top of the game) and on any 
 
 > 🚧 **Beta** – under active testing. Independent fan project, not affiliated with SCS Software.
 
-**[⬇️ Download the latest release](https://github.com/centraldegabine-dotcom/centraldegabine/releases)** · [Split screen](#-coming-next-split-screen) · [What's new](#-whats-new-in-081) · [Features](#-features) · [Install](#-installation) · [Keys](#%EF%B8%8F-keys) · [Português](#-português)
+**[⬇️ Download the latest release](https://github.com/centraldegabine-dotcom/centraldegabine/releases)** · [Split screen](#-coming-next-split-screen) · [What's new](#-whats-new-in-082) · [Features](#-features) · [Install](#-installation) · [Keys](#%EF%B8%8F-keys) · [Português](#-português)
 
 ---
 
@@ -27,6 +27,13 @@ Already in the code, coming in the next release:
 - The in-cab screen follows the choice made on the PC. YouTube and Spotify / Apple Music take turns (one web page at a time in the cab).
 
 ---
+
+## 🆕 What's new in 0.8.2
+
+- **Destination search on the map:** type a city, a company or "fuel stop" and pick it; the Central routes there and shows the turn card. A fuel-pump button goes straight to the nearest station. Typing on the PC mirrors to the cab screen.
+- **Cancel a destination:** the "Route to X" notice has a **Cancel route** button, and there is an **✕** next to the search — nobody is forced to go anywhere.
+- **Low fuel:** the warning now offers **Go to the nearest fuel stop** (only if you tap it).
+- A small top/bottom breather on the cab page so the top card and the footer don't get clipped.
 
 ## 🆕 What's new in 0.8.1
 

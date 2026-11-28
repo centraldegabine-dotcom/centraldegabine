@@ -1,4 +1,4 @@
-CENTRAL DE CABINE 0.8.1 (BETA) - central multimidia estilo Android Auto para ATS e ETS2
+CENTRAL DE CABINE 0.8.2 (BETA) - central multimidia estilo Android Auto para ATS e ETS2
 ===============================================================================
 
 Aparece na tela do GPS dentro da cabine (American Truck Simulator e Euro Truck Simulator 2):
@@ -6,6 +6,15 @@ mapa com rota, rotatorias e voz, Spotify, YouTube, radios e os apps do seu celul
 Tambem funciona como app no Windows e no tablet pelo Wi-Fi.
 Projeto independente, sem ligacao com a SCS Software.
 
+
+NOVIDADES DA 0.8.2
+  - Busca de destino no mapa: digite cidade, empresa ou "posto" e escolha; a Central calcula a
+    rota e mostra a manobra. O botao de posto vai direto ao mais proximo. O que voce digita no PC
+    aparece tambem na tela da cabine
+  - Cancelar destino: o aviso "Rota para X" tem o botao Cancelar rota, e tem um X ao lado da
+    busca. Ninguem e obrigado a ir a lugar nenhum
+  - Combustivel baixo: o aviso oferece "Ir ao posto mais proximo" (so se apertar)
+  - Respiro no topo/rodape da pagina da cabine (o cartao de cima e o rodape nao cortam mais)
 
 NOVIDADES DA 0.8.1
   - Entrega reconhecida de novo: o cartao mostra o destino e as manobras (o plugin lia um campo

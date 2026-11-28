@@ -49,7 +49,7 @@ namespace {
 
 constexpr wchar_t kClassName[] = L"CentralATSWindow";
 constexpr wchar_t kTitle[] = L"Central de Cabine";
-constexpr wchar_t kVersion[] = L"0.8.1-beta";
+constexpr wchar_t kVersion[] = L"0.8.2-beta";
 constexpr wchar_t kUiHost[] = L"central.ats";
 constexpr wchar_t kYouTubeHome[] = L"https://www.youtube.com/";
 constexpr UINT WM_APP_MEDIA = WM_APP + 1;
