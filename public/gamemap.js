@@ -105,11 +105,50 @@ $("set-map-src").onchange = (e) => {
   mirror("mapSrc", { src: GMap.src });
   gmapApply();
 };
+
+// ---------- Mapa de mod (ProMods, RBR...): mapa do jogo e sem manobras da Central ----------
+// As estradas do mod não estão no mapa da Central; ligar usa o mapa desenhado pelo jogo e desliga o
+// que depende do mapa dela (manobras, busca de destino e a dica de cruzamento).
+const mapmodBox = $("set-mapmod");
+function applyMapmod() {
+  document.documentElement.classList.toggle("mapmod", settings.mapmod);
+  if (mapmodBox) mapmodBox.checked = settings.mapmod;
+  if (settings.mapmod) {
+    GMap.src = "game";
+    GameMap.manualDest = null;
+    GameMap.route = null;
+  } else {
+    GMap.src = store.get("mapSrc", "full");
+  }
+  const sel = $("set-map-src");
+  if (sel) sel.disabled = settings.mapmod;
+  gmapApply();
+  gmapDraw();
+  if (typeof bigMap !== "undefined") bigMap.draw();
+  if (typeof miniMap !== "undefined") miniMap.draw();
+}
+if (mapmodBox) {
+  mapmodBox.checked = settings.mapmod;
+  mapmodBox.onchange = () => {
+    settings.mapmod = mapmodBox.checked;
+    store.set("mapmod", settings.mapmod);
+    if (!CABIN) mirror("mapmod", { on: settings.mapmod });
+    applyMapmod();
+    if (typeof notify === "function")
+      notify({
+        icon: "🗺",
+        title: settings.mapmod ? "Mapa de mod ligado" : "Mapa de mod desligado",
+        body: settings.mapmod ? "Usando o mapa do jogo; as manobras da Central ficam desligadas." : "Voltando ao mapa da Central.",
+      });
+  };
+}
+applyMapmod();
 if (CABIN) {
   Native.listen("mirror", (m) => {
     try {
       const d = JSON.parse(m.json);
       if (d.kind === "mapSrc") { GMap.src = d.src; gmapApply(); }
+      else if (d.kind === "mapmod") { settings.mapmod = !!d.on; applyMapmod(); }
     } catch {}
   });
 } else if (Native.on) {

@@ -7,6 +7,9 @@
 const LANG = store.get("lang", "pt");
 
 const EN = {
+  "Mapa de mod": "Map mod", "Mapa de mod ligado": "Map mod on", "Mapa de mod desligado": "Map mod off",
+  "ProMods, RBR…: usa o mapa do jogo e desliga as manobras e a busca da Central (as estradas do mod não estão no mapa dela)":
+    "ProMods, RBR…: uses the game's map and turns off the Central's maneuvers and search (the mod's roads aren't in its map)",
   "Ir para: cidade, empresa ou posto": "Go to: city, company or fuel stop", "Cidade": "City",
   "empresa": "company", "Posto": "Fuel stop", "Posto mais próximo": "Nearest fuel stop",
   "Ir ao posto mais próximo": "Go to the nearest fuel stop", "Mapa da Central ainda não carregado": "Central map not loaded yet",

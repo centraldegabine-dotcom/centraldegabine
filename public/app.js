@@ -20,6 +20,7 @@ const store = {
 const settings = {
   units: store.get("units", "auto"),
   currency: store.get("currency", "auto"), // auto = US$ no ATS, € no ETS2
+  mapmod: store.get("mapmod", false),      // mapa de mod (ProMods/RBR): mapa do jogo, sem manobras da Central
   rate: store.get("rate", 250),
   demo: store.get("demo", false),
   theme: store.get("theme", "auto"),
@@ -719,7 +720,8 @@ function render(t) {
   const pl0 = tr.placement;
   // fora do mapa da Central (mapa de mod): sem avisos de curva dele, que estariam errados
   const outside = typeof GMap !== "undefined" && GMap.outside;
-  const man = hasJob && pl0 && !t.demo && GameMap.ready && !outside ? GameMap.nextManeuver(pl0.x, pl0.z) : null;
+  // mapa de mod: as estradas não são as do mapa da Central, então nada de manobra/aviso de curva
+  const man = hasJob && pl0 && !t.demo && !settings.mapmod && GameMap.ready && !outside ? GameMap.nextManeuver(pl0.x, pl0.z) : null;
   GameMap.maneuver = man; // a voz usa para avisar as curvas
   if (man) {
     // seta e distância até a próxima curva, como no Android Auto

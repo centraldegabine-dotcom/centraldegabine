@@ -291,6 +291,8 @@ button { cursor: pointer; }
 }
 .ms-item:hover, .ms-item:focus { background: var(--surface-2); }
 .ms-item span { font-size: 12px; color: var(--muted); }
+/* mapa de mod: a busca usa o mapa da Central, então some nesse modo */
+html.mapmod .map-search { display: none; }
 .turn-card { display: inline-flex; align-items: center; gap: 16px; background: #0b57d0; color: #fff; border-radius: 24px; padding: 14px 22px 14px 16px; box-shadow: 0 6px 18px rgba(0,0,0,.35); max-width: 100%; }
 .tc-ico .glyph { width: 46px; height: 46px; }
 .turn-svg { width: 46px; height: 46px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
