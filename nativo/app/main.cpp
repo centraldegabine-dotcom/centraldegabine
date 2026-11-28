@@ -525,6 +525,15 @@ std::wstring RunningGameDir(const wchar_t *exe) {
   return dir;
 }
 
+// pasta do jogo que está aberto agora (ATS ou ETS2); sem jogo aberto, a do último jogo usado
+std::wstring CurrentGameDir() {
+  for (const wchar_t *exe : {L"amtrucks.exe", L"eurotrucks2.exe"}) {
+    const std::wstring dir = RunningGameDir(exe);
+    if (!dir.empty()) return dir;
+  }
+  return GameDir();  // só procura o ATS, mas guarda o último jogo aberto
+}
+
 // arquivos do mapa de cada jogo, na pasta ui\\mapa
 const wchar_t *const *MapFiles(const std::string &kind) {
   static const wchar_t *ats[] = {L"ats.bin", L"locais.json"}, *ets2[] = {L"ets2.bin", L"locais-ets2.json"};
@@ -662,7 +671,9 @@ std::string CalibKey(const std::string &truck) {
 
 // tira do .ini as linhas desse caminhão (as dessa tela, "1024x1024"..., ou só a "calibrar") e acrescenta add
 bool RewriteScreenIni(const std::string &truck, bool onlyCalib, const std::string &add, const std::string &size = "") {
-  const std::wstring game = GameDir();
+  // o jogo que está aberto (antes usava o GameDir, que só acha o ATS: calibrando no ETS2 gravava
+  // a linha no .ini do ATS e a DLL do ETS2 nunca via a grade)
+  const std::wstring game = CurrentGameDir();
   if (game.empty()) return false;
   const std::wstring path = game + L"\\bin\\win_x64\\plugins\\central_ats_screen.ini";
   std::ifstream in(path, std::ios::binary);
@@ -708,7 +719,7 @@ void Calibrate(const std::string &step, const std::string &area) {
   // página monta a lista "Qual tela" em vez de só oferecer o painel e o suporte de celular
   std::string screens;
   if (step == "start" && done) {
-    std::ifstream in(GameDir() + L"\\bin\\win_x64\\plugins\\central_ats_screen.ini", std::ios::binary);
+    std::ifstream in(CurrentGameDir() + L"\\bin\\win_x64\\plugins\\central_ats_screen.ini", std::ios::binary);
     std::string line;
     while (std::getline(in, line)) {
       if (!line.empty() && line.back() == '\r') line.pop_back();
