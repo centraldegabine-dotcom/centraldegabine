@@ -542,10 +542,8 @@ void StartMapGen(const std::string &kind) {
   }
   const std::wstring node = FindNode();
   if (node.empty()) {
-    // sem Node no PC: baixa o portátil oficial (o PollMapGen começa a gerar quando terminar)
-    g_nodeWait = true;
-    NodeDownloadStart();
-    PostToUi(R"({"type":"mapGen","state":"baixando","pct":0})");
+    // sem Node no PC: pergunta antes de baixar o portátil oficial (~30 MB) — o "mapNode" confirma
+    PostToUi(R"({"type":"mapGen","state":"precisaNode"})");
     return;
   }
   DeleteFileW(LogPath(L"mapa_progresso.json").c_str());
@@ -2114,6 +2112,13 @@ void OnUiMessage(const std::string &msg) {
     Calibrate(json::get_string(msg, "step"), json::get_string(msg, "area"));
   } else if (cmd == "autoOrient") {
     StartAutoOrient();
+  } else if (cmd == "mapNode") {
+    // o jogador confirmou o download do Node portátil (~30 MB) para gerar o mapa
+    if (!g_nodeWait && !g_mapGen) {
+      g_nodeWait = true;
+      NodeDownloadStart();
+      PostToUi(R"({"type":"mapGen","state":"baixando","pct":0})");
+    }
   } else if (cmd == "mapGenerate") {
     StartMapGen(json::get_string(msg, "game"));
   } else if (cmd == "eq") {

@@ -128,6 +128,30 @@ $("map-gen-btn").onclick = () => {
 $("map-gen-btn").textContent = store.get("mapGame", "ats") === "ets2" ? "Gerar mapa (ETS2)" : "Gerar mapa (ATS)";
 Native.listen("mapGen", (m) => {
   const st = $("map-gen-status"), bar = $("map-gen-bar");
+  // sem Node.js no PC: pergunta antes de baixar o portátil oficial (~30 MB, não instala nada)
+  if (m.state === "precisaNode") {
+    $("map-gen-btn").disabled = false;
+    bar.hidden = true;
+    st.classList.remove("warn");
+    st.textContent = "Falta um componente para gerar o mapa (Node.js, ~30 MB).";
+    notify({
+      icon: "⬇",
+      title: "Baixar o componente do mapa?",
+      body: "Para gerar o mapa da Central preciso baixar o Node.js oficial (~30 MB). Não instala nada no Windows: é um arquivo solto, usado só pelo gerador.",
+      actions: [
+        {
+          label: "Baixar agora",
+          primary: true,
+          run: () => {
+            $("map-gen-btn").disabled = true;
+            Native.send("mapNode");
+          },
+        },
+        { label: "Agora não", run: () => {} },
+      ],
+    });
+    return;
+  }
   const busy = m.state === "gerando" || m.state === "baixando";
   $("map-gen-btn").disabled = busy;
   bar.hidden = !busy && m.state !== "pronto";
