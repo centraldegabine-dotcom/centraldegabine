@@ -1393,10 +1393,21 @@ void orient_measure(ID3D11DeviceContext *ctx) {
   }
   // (chamado de upload_live, que já segura g_texMutex: não travamos de novo)
   if (g_live.empty()) return;
-  // a tela principal: a primeira que não é do acessório (segunda tela)
+  // a tela que o jogador está vendo: a tela inteira (composite) quando existe; senão a primeira do
+  // painel. Antes pegava a primeira que não era do acessório e, num Scania com tela inteira, media o
+  // mapa de 1024x1024 (que nem aparece na cabine) — a imagem de teste nunca era achada e ficava no laço.
   LiveTarget *t = nullptr;
-  for (auto &lt : g_live)
-    if (!lt.screen) { t = &lt; break; }
+  bool anyComposite = false;
+  for (auto &lt : g_live) anyComposite = anyComposite || lt.composite;
+  for (auto &lt : g_live) {
+    if (lt.screen) continue;
+    if (anyComposite && !lt.composite) continue;
+    t = &lt;
+    break;
+  }
+  if (!t)
+    for (auto &lt : g_live)
+      if (!lt.screen) { t = &lt; break; }
   if (!t) return;
   const UINT W = t->desc.Width, H = t->desc.Height;
   // 1) a cópia pedida já chegou? lê sem esperar a placa de vídeo
