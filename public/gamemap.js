@@ -118,14 +118,15 @@ if (CABIN) {
 
 // ---------- Gerar o mapa da Central (o app roda o gerador do pacote) ----------
 // Só a central principal pede; o andamento chega como "mapGen" (passo, texto, segundos)
+// de qual jogo é o mapa: o último jogado, mas dá para escolher (gera o mapa do outro com o jogo fechado)
+const gameSel = $("map-gen-game");
+if (gameSel) gameSel.value = store.get("mapGame", "ats");
 $("map-gen-btn").onclick = () => {
   if (!Native.on) return ($("map-gen-status").textContent = "Só no app da Central para Windows");
   $("map-gen-btn").disabled = true;
-  // o mapa do jogo que está aberto (ou do último jogo usado): ATS ou ETS2
-  Native.send("mapGenerate", { game: store.get("mapGame", "ats") });
+  const game = gameSel ? gameSel.value : store.get("mapGame", "ats");
+  Native.send("mapGenerate", { game });
 };
-// o botão diz de qual jogo vai gerar
-$("map-gen-btn").textContent = store.get("mapGame", "ats") === "ets2" ? "Gerar mapa (ETS2)" : "Gerar mapa (ATS)";
 Native.listen("mapGen", (m) => {
   const st = $("map-gen-status"), bar = $("map-gen-bar");
   // sem Node.js no PC: pergunta antes de baixar o portátil oficial (~30 MB, não instala nada)

@@ -757,6 +757,10 @@
               <p class="hint" id="map-src-hint">"Do próprio jogo" mostra o mapa e a rota que o GPS do jogo desenha, sem ler os arquivos do jogo. O "Da Central" precisa gerar o mapa uma vez no seu PC e só funciona nesse PC.</p>
               <div class="row map-gen">
                 <span>Mapa da Central <span class="small" id="map-gen-status">gera a partir do seu jogo (alguns minutos)</span></span>
+                <select id="map-gen-game">
+                  <option value="ats">ATS (América)</option>
+                  <option value="ets2">ETS2 (Europa)</option>
+                </select>
                 <button type="button" class="pill-btn" id="map-gen-btn">Gerar mapa</button>
               </div>
               <div class="map-gen-bar" id="map-gen-bar" hidden><i id="map-gen-fill"></i></div>

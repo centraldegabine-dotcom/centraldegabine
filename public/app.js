@@ -835,8 +835,9 @@ function showTelemetry(t) {
       MapGameKind = g;
       GameMap.load().then(() => (bigMap.draw(), miniMap.draw()));
       Places.load().then(() => (bigMap.draw(), miniMap.draw()));
-      const btn = $("map-gen-btn");
-      if (btn && !btn.disabled) btn.textContent = g === "ets2" ? "Gerar mapa (ETS2)" : "Gerar mapa (ATS)";
+      // o seletor do mapa segue o jogo que está sendo jogado (dá para trocar na mão para gerar o outro)
+      const sel = $("map-gen-game");
+      if (sel) sel.value = g;
     }
   }
   $("demo-reason").textContent = settings.demo ? "Ligado nos Ajustes." : REASONS[t.reason] || "";
