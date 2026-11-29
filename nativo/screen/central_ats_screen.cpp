@@ -578,18 +578,35 @@ void draw_cursor(uint8_t *out, UINT tw, UINT th, int px, int py, int r) {
   }
 }
 
-const Size *size_for(const D3D11_TEXTURE2D_DESC &d) {
-  const Size *generic = nullptr;
+// composite = a superfície é a tela inteira montada pelo jogo. Em caminhão em que a tela inteira tem
+// o MESMO tamanho do mapa (Scania 2025: 1024x1024), a linha da tela inteira precisa ser a escolhida
+// para ela — antes o size_for devolvia a primeira (a do mapa, uma faixa) e a Central saía pequena.
+const Size *size_for(const D3D11_TEXTURE2D_DESC &d, bool composite = false) {
+  const Size *generic = nullptr, *genericComp = nullptr, *truckFirst = nullptr, *truckComp = nullptr,
+             *truckPlain = nullptr;
   for (int i = 0; i < g_extraCount; ++i) {
     const Size &z = g_extraSizes[i];
     if (d.Width != z.w || d.Height != z.h) continue;
     if (!z.truck[0]) {
-      if (!generic) generic = &z;
-    } else if (g_truck[0] && strstr(g_truck, z.truck)) {
-      return &z;  // calibração deste caminhão
+      if (z.composite) {
+        if (!genericComp) genericComp = &z;
+      } else if (!generic) {
+        generic = &z;
+      }
+      continue;
+    }
+    if (g_truck[0] && strstr(g_truck, z.truck)) {
+      if (!truckFirst) truckFirst = &z;
+      if (z.composite) {
+        if (!truckComp) truckComp = &z;
+      } else if (!truckPlain) {
+        truckPlain = &z;
+      }
     }
   }
-  return generic;
+  // tela inteira usa a linha "tela_inteira"; o mapa usa a linha sem ela (mesmo tamanho nos Scania)
+  if (composite) return truckComp ? truckComp : (truckPlain ? truckPlain : (truckFirst ? truckFirst : (genericComp ? genericComp : generic)));
+  return truckPlain ? truckPlain : (truckFirst ? truckFirst : generic);
 }
 
 
@@ -1417,7 +1434,9 @@ void orient_measure(ID3D11DeviceContext *ctx) {
       const uint32_t flip = orient_from_pixels(static_cast<const uint8_t *>(m.pData), W, H, m.RowPitch);
       ctx->Unmap(g_orientStage, 0);
       g_orientPending = false;
+      static int orientTries = 0;
             if (flip != 0xFFFFFFFFu) {
+              orientTries = 0;
               CentralScreenHeader *fr = const_cast<CentralScreenHeader *>(g_frame);
               fr->autoFlip = flip;
               MemoryBarrier();
@@ -1432,8 +1451,20 @@ void orient_measure(ID3D11DeviceContext *ctx) {
                 g_bufKeyOk = false;
               }
             } else {
-        // não achou as cores: tenta de novo no próximo quadro (a imagem de teste pode não ter chegado)
-        log("Auto-orientacao: nao achei as cores na tela %ux%u, tentando de novo", W, H);
+        // não achou as cores: tenta de novo no próximo quadro (a imagem de teste pode não ter chegado).
+        // Depois de algumas tentativas (tela que não mostra a imagem de teste, como a tela inteira de
+        // alguns caminhões), responde "pronto" mantendo o flip do .ini — senão fica num laço e o app
+        // termina com "A tela não respondeu".
+        if (++orientTries >= 6) {
+          CentralScreenHeader *fr = const_cast<CentralScreenHeader *>(g_frame);
+          fr->autoFlip = 0;
+          MemoryBarrier();
+          fr->calibState = CENTRAL_CALIB_DONE;
+          orientTries = 0;
+          log("Auto-orientacao: nao deu para medir a tela %ux%u; mantendo a orientacao do .ini", W, H);
+        } else {
+          log("Auto-orientacao: nao achei as cores na tela %ux%u, tentando de novo", W, H);
+        }
       }
       g_orientActive = false;
       return;
@@ -1465,14 +1496,26 @@ void orient_measure(ID3D11DeviceContext *ctx) {
 }
 
 // Atualiza nossas cópias (todos os níveis) com a imagem mais nova da Central
+extern std::atomic<bool> g_wholeActive;  // definida mais abaixo (tela inteira já achada)
+
 void upload_live(ID3D11DeviceContext *ctx) {
   if (!g_anyLive || !open_frames() || g_frame->magic != CENTRAL_SCREEN_MAGIC) return;
     // o app pediu a auto-orientação (calibState = CENTRAL_CALIB_REQUEST): começa a mandar a imagem de teste
   if (g_frame->calibState == CENTRAL_CALIB_REQUEST && !g_orientActive) {
-    g_orientActive = true;
-    g_orientTarget = nullptr;
-    g_orientPending = false;
-    log("Auto-orientacao pedida: mandando a imagem de teste e medindo a tela");
+    if (g_wholeActive) {
+      // tela inteira: a orientação já vem do flip da linha do .ini; a imagem de teste não fica
+      // visível nela e o teste ficava em laço ("não achei as cores"). Responde pronto, sem medir.
+      CentralScreenHeader *fr = const_cast<CentralScreenHeader *>(g_frame);
+      fr->autoFlip = 0;
+      MemoryBarrier();
+      fr->calibState = CENTRAL_CALIB_DONE;
+      log("Auto-orientacao: tela inteira (orientacao pelo .ini)");
+    } else {
+      g_orientActive = true;
+      g_orientTarget = nullptr;
+      g_orientPending = false;
+      log("Auto-orientacao pedida: mandando a imagem de teste e medindo a tela");
+    }
   }
   // Central fechada há mais de 3 s: deixa o GPS normal do jogo
   if (GetTickCount64() - g_frame->updatedTick > 3000) {
@@ -1504,7 +1547,7 @@ void upload_live(ID3D11DeviceContext *ctx) {
     if (!g_orientActive && t.seq == seq && t.cur == cur) continue;
     if (t.composite != whole) continue;
     did = true;
-    const Size *z = size_for(t.desc);
+    const Size *z = size_for(t.desc, t.composite);
     // primeira vez (ou calibrando, ou sem área): a textura inteira, com o resto preto;
     // depois só a área da tela do painel (bem menos dados para a placa de vídeo a cada quadro)
     const bool calib = calibrating();

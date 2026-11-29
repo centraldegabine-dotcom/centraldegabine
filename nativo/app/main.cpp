@@ -677,6 +677,8 @@ bool RewriteScreenIni(const std::string &truck, bool onlyCalib, const std::strin
   if (game.empty()) return false;
   const std::wstring path = game + L"\\bin\\win_x64\\plugins\\central_ats_screen.ini";
   std::ifstream in(path, std::ios::binary);
+  // sem abrir para ler, não sobrescreve (o jogo pode estar com o arquivo aberto): evita perder o .ini
+  if (!in) return false;
   std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
   in.close();
   std::string out, line;
@@ -688,16 +690,29 @@ bool RewriteScreenIni(const std::string &truck, bool onlyCalib, const std::strin
     while (!key.empty() && key.back() == ' ') key.pop_back();
     for (char &c : key) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
     const std::string shortTruck = CalibKey(truck);
+    // quando o mesmo tamanho serve para o painel e para a tela inteira (Scania 2025: 1024x1024),
+    // só apaga a linha do mesmo papel — antes a calibração do painel apagava a linha da tela inteira
+    const bool addComposite = add.find("tela_inteira") != std::string::npos;
+    const bool lineComposite = line.find("tela_inteira") != std::string::npos;
+    const bool sameSize = size.empty() || line.find(": " + size) != std::string::npos;
     const bool mine = (key == truck || key == shortTruck) &&
                       (onlyCalib ? line.find("calibrar") != std::string::npos
-                                 : size.empty() || line.find(": " + size) != std::string::npos ||
-                                       line.find(": calibrar") != std::string::npos);
+                                 : line.find(": calibrar") != std::string::npos ||
+                                       (sameSize && lineComposite == addComposite));
     if (!mine) out += line + "\r\n";
   }
   if (!add.empty()) out += add + "\r\n";
-  std::ofstream f(path, std::ios::binary | std::ios::trunc);
-  f << out;
-  return static_cast<bool>(f);
+  // a DLL relê o .ini a cada 2 s: a escrita pode colidir. Tenta algumas vezes antes de desistir.
+  for (int attempt = 0; attempt < 6; ++attempt) {
+    std::ofstream f(path, std::ios::binary | std::ios::trunc);
+    if (f) {
+      f.write(out.data(), static_cast<std::streamsize>(out.size()));
+      f.close();
+      if (f) return true;
+    }
+    Sleep(40);
+  }
+  return false;
 }
 
 void Calibrate(const std::string &step, const std::string &area) {

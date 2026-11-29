@@ -67,7 +67,8 @@ function show(view) {
   if (typeof Split !== "undefined") Split.apply();
   mediaViewChanged(view);
   store.set("view", view);
-  if (!CABIN) Native.send("view", { view }); // a tela da cabine acompanha
+  // a tela da cabine acompanha, mas não a de Ajustes (lá ela é um cartão pequeno com fundo escuro)
+  if (!CABIN && view !== "settings") Native.send("view", { view });
   // tocou num app na cabine: a central principal abre o mesmo (o YouTube e o Spotify de verdade só
   // existem lá; antes dependia do clique repetido lá, que nem sempre acha o mesmo botão)
   else if (!SCREEN2 && !show.fromMain) Native.send("cabinView", { view });
@@ -660,7 +661,7 @@ Native.listen("view", (m) => {
   show.fromMain = true;
   try { show(m.view); } finally { show.fromMain = false; }
 });
-Native.listen("cabinView", (m) => !CABIN && m.view && document.getElementById("view-" + m.view) && show(m.view));
+Native.listen("cabinView", (m) => !CABIN && m.view && m.view !== "settings" && document.getElementById("view-" + m.view) && show(m.view));
 // (a tela dividida também tem a sua seção, vazia: os lados são as outras telas)
 // a cabine pode abrir depois (ou recarregar) e voltar sozinha para a última tela dela: aí mostrava o
 // YouTube preto, porque o YouTube de verdade só existe com a central principal nele. A principal repete.
