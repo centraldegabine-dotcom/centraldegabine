@@ -12,6 +12,12 @@ It also runs as a Windows app (second monitor or on top of the game) and on any 
 
 > 🚧 **Beta** – under active testing. Independent fan project, not affiliated with SCS Software.
 
+<p align="center">
+  <img src="docs/imagens/central-painel.png" alt="Central de Cabine dashboard: speed, gear, rpm, fuel, AdBlue, temperatures and damage" width="820"><br>
+  <img src="docs/imagens/central-viagem-consumo.png" alt="Central de Cabine split screen: trip computer and fuel use side by side" width="820"><br>
+  <em>Dashboard, and split screen with the trip computer and fuel use (demo data, UI in Portuguese).</em>
+</p>
+
 **[⬇️ Download the latest release](https://github.com/centraldegabine-dotcom/centraldegabine/releases)** · [Split screen](#-coming-next-split-screen) · [What's new](#-whats-new-in-082) · [Features](#-features) · [Install](#-installation) · [Keys](#%EF%B8%8F-keys) · [Português](#-português)
 
 ---
@@ -236,6 +242,12 @@ The map generator bundles [TruckSim Maps](https://github.com/truckermudgeon/maps
 ## 🇧🇷 Português
 
 Central multimídia estilo CarPlay / Android Auto para o **American Truck Simulator** e o **Euro Truck Simulator 2**, **na tela do painel dentro da cabine**: mapa com rota, rotatórias e avisos de voz, Spotify, YouTube, rádios e os apps do seu Android. Também funciona como app no Windows e no tablet pelo Wi-Fi.
+
+<p align="center">
+  <img src="docs/imagens/central-painel.png" alt="Painel da Central de Cabine: velocidade, marcha, giro, combustível, AdBlue, temperaturas e danos" width="720"><br>
+  <img src="docs/imagens/central-viagem-consumo.png" alt="Tela dividida da Central de Cabine: computador de bordo e consumo lado a lado" width="720"><br>
+  <em>Painel e tela dividida com o computador de bordo e o consumo (dados de demonstração).</em>
+</p>
 
 
 **Novidades da 0.7:** rotatórias no ATS e no ETS2 (pelos cruzamentos do próprio jogo) · rota seguindo as curvas da estrada · sem aviso de curva falsa · zoom do mapa estável · Spotify com botões grandes e equalizador consertado · rolagem e som dos apps do celular · QR grande no meio do jogo · DAF 2021/XD e Renault E-Tech T na tela inteira.
