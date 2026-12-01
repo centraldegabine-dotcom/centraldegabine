@@ -12,11 +12,6 @@ It also runs as a Windows app (second monitor or on top of the game) and on any 
 
 > 🚧 **Beta** – under active testing. Independent fan project, not affiliated with SCS Software.
 
-<p align="center">
-  <img src="docs/imagens/central-na-cabine.png" alt="Central de Cabine on the in-cab screen of a Scania in Euro Truck Simulator 2: GPS with the turn card and YouTube side by side" width="640"><br>
-  <em>On the truck's own screen (Scania, ETS2): GPS and YouTube side by side.</em>
-</p>
-
 **[⬇️ Download the latest release](https://github.com/centraldegabine-dotcom/centraldegabine/releases)** · [Split screen](#-coming-next-split-screen) · [What's new](#-whats-new-in-082) · [Features](#-features) · [Install](#-installation) · [Keys](#%EF%B8%8F-keys) · [Português](#-português)
 
 ---
@@ -242,10 +237,6 @@ The map generator bundles [TruckSim Maps](https://github.com/truckermudgeon/maps
 
 Central multimídia estilo CarPlay / Android Auto para o **American Truck Simulator** e o **Euro Truck Simulator 2**, **na tela do painel dentro da cabine**: mapa com rota, rotatórias e avisos de voz, Spotify, YouTube, rádios e os apps do seu Android. Também funciona como app no Windows e no tablet pelo Wi-Fi.
 
-<p align="center">
-  <img src="docs/imagens/central-na-cabine.png" alt="Central de Cabine na tela do painel de um Scania no Euro Truck Simulator 2" width="560"><br>
-  <em>Na tela do próprio caminhão (Scania, ETS2): GPS e YouTube lado a lado.</em>
-</p>
 
 **Novidades da 0.7:** rotatórias no ATS e no ETS2 (pelos cruzamentos do próprio jogo) · rota seguindo as curvas da estrada · sem aviso de curva falsa · zoom do mapa estável · Spotify com botões grandes e equalizador consertado · rolagem e som dos apps do celular · QR grande no meio do jogo · DAF 2021/XD e Renault E-Tech T na tela inteira.
 
