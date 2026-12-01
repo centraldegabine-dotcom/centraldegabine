@@ -8,10 +8,19 @@
 .nav-foot b.late { color: var(--red); }
 
 /* ---------- Viagem ---------- */
-#view-trip { background: var(--surface); }
+#view-trip { background: var(--surface); container-type: size; }
 .trip { height: 100%; display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; }
 .trip-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .trip-title { min-width: 0; }
+.trip-title .kicker { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* coluna estreita (tela dividida): as abas descem para uma linha própria, em vez de esmagar o título
+   (o "Computador de bordo" quebrava e ficava embaixo das abas) */
+@container (max-width: 640px) {
+  .trip-head { flex-wrap: wrap; row-gap: 8px; }
+  .trip-title { flex: 1 1 100%; }
+  #trip-tabs { flex: 1 1 100%; }
+  #trip-tabs button { flex: 1; padding: 7px 6px; }
+}
 .trip-route { font-size: 22px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .trip-pane { display: none; flex: 1; min-height: 0; flex-direction: column; gap: 12px; overflow: auto; }
 .trip-pane.on { display: flex; }
