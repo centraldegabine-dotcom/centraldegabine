@@ -22,11 +22,12 @@
 #define CENTRAL_GAMEMAP_SIZE 512u
 
 // Auto-orientação da tela (fim do "de cabeça pra baixo" em qualquer caminhão):
-// o app manda uma imagem de teste assimétrica e a DLL mede de volta na superfície do jogo em que
-// posição cada canto caiu; com isso descobre sozinha se a tela precisa ser virada em X e/ou em Y.
-// O resultado aparece em "autoFlip" (bit 1 = virar em X, bit 2 = virar em Y) e a DLL grava no .ini.
-// Os estados são trocados pelo campo "reserved" (a DLL escreve e o app lê):
-//   0 = nada; 1 = app deve mandar a imagem de teste; 2 = DLL medindo; 3 = medido (ver autoFlip)
+// a DLL mostra quatro quadrantes coloridos na tela da cabine e procura essas cores na imagem final do
+// jogo (comparando com um quadro em que a tela fica preta); pela posição de uma cor em relação à outra
+// descobre se a tela precisa ser virada em X e/ou em Y.
+// O resultado aparece em "autoFlip" (bit 1 = virar em X, bit 2 = virar em Y; 0xFFFFFFFF = não mediu)
+// e a DLL grava no central_ats_screen.auto.ini só quando mediu. Estados em "calibState":
+//   0 = nada; 1 = o app pediu; 2 = DLL medindo; 3 = terminou (ver autoFlip)
 #define CENTRAL_CALIB_OFF 0u
 #define CENTRAL_CALIB_REQUEST 1u
 #define CENTRAL_CALIB_MEASURING 2u

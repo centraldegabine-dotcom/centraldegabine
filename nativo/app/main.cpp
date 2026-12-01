@@ -715,6 +715,33 @@ bool RewriteScreenIni(const std::string &truck, bool onlyCalib, const std::strin
   return false;
 }
 
+// apaga a linha do caminhão no central_ats_screen.auto.ini (gravado pela auto-medição da DLL)
+void RemoveAutoFix(const std::string &truck) {
+  const std::wstring game = CurrentGameDir();
+  if (game.empty()) return;
+  const std::wstring path = game + L"\\bin\\win_x64\\plugins\\central_ats_screen.auto.ini";
+  std::ifstream in(path, std::ios::binary);
+  if (!in) return;
+  std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  in.close();
+  std::string out, line;
+  bool removed = false;
+  std::istringstream lines(text);
+  while (std::getline(lines, line)) {
+    if (!line.empty() && line.back() == '\r') line.pop_back();
+    std::string first = line.substr(0, line.find_first_of(" \t"));
+    for (char &c : first) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+    if (first == truck || first == CalibKey(truck)) {
+      removed = true;
+      continue;
+    }
+    if (!line.empty()) out += line + "\n";
+  }
+  if (!removed) return;
+  std::ofstream f(path, std::ios::binary | std::ios::trunc);
+  f.write(out.data(), static_cast<std::streamsize>(out.size()));
+}
+
 void Calibrate(const std::string &step, const std::string &area) {
   const std::string truck = CurrentTruckId();
   if (truck.empty()) {
@@ -729,7 +756,13 @@ void Calibrate(const std::string &step, const std::string &area) {
   bool done = false;
   if (step == "start") done = RewriteScreenIni(truck, true, key + ": calibrar");
   else if (step == "cancel") done = RewriteScreenIni(truck, true, "");
-  else if (step == "save" && ok) done = RewriteScreenIni(truck, false, key + ": " + area, area.substr(0, area.find(' ')));
+  else if (step == "save" && ok) {
+    // a calibração no olho manda: tira a área/flip medidos pela auto-medição deste caminhão (o
+    // .auto.ini é lido depois do .ini e ganharia dela). Antes de gravar o .ini: a DLL relê os dois
+    // quando o .ini muda
+    RemoveAutoFix(truck);
+    done = RewriteScreenIni(truck, false, key + ": " + area, area.substr(0, area.find(' ')));
+  }
   // ao começar, manda as telas que esse caminhão tem no .ini (painel, tela inteira, acessório): a
   // página monta a lista "Qual tela" em vez de só oferecer o painel e o suporte de celular
   std::string screens;
@@ -783,8 +816,16 @@ void Calibrate(const std::string &step, const std::string &area) {
 // ser virada em X e/ou Y. A DLL grava o resultado num arquivo "central_ats_screen.auto.ini" ao lado do
 // .ini gerado (que nunca e tocado). Aqui so pedimos e esperamos a resposta.
 HANDLE g_orientMap = nullptr;
+CentralScreenHeader *g_orientView = nullptr;  // mapeada uma vez (antes, cada consulta mapeava de novo e nunca soltava)
 ULONGLONG g_orientStarted = 0;
 bool g_orientWaiting = false;
+
+CentralScreenHeader *OrientView() {
+  if (g_orientView) return g_orientView;
+  if (!g_orientMap) g_orientMap = OpenFileMappingW(FILE_MAP_ALL_ACCESS, FALSE, CENTRAL_SCREEN_SHM_NAME);
+  if (g_orientMap) g_orientView = static_cast<CentralScreenHeader *>(MapViewOfFile(g_orientMap, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(CentralScreenHeader)));
+  return g_orientView;
+}
 
 void StartAutoOrient() {
   if (g_orientWaiting) return;
@@ -793,8 +834,7 @@ void StartAutoOrient() {
     PostToUi(R"({"type":"autoOrient","state":"erro","text":"Entre num caminhao com o jogo aberto"})");
     return;
   }
-  if (!g_orientMap) g_orientMap = OpenFileMappingW(FILE_MAP_ALL_ACCESS, FALSE, CENTRAL_SCREEN_SHM_NAME);
-  auto *h = g_orientMap ? static_cast<CentralScreenHeader *>(MapViewOfFile(g_orientMap, FILE_MAP_ALL_ACCESS, 0, 0, 0)) : nullptr;
+  auto *h = OrientView();
   if (!h || h->magic != CENTRAL_SCREEN_MAGIC) {
     PostToUi(R"({"type":"autoOrient","state":"erro","text":"A tela do jogo ainda nao apareceu. Entre no caminhao e espere o mapa aparecer no GPS."})");
     return;
@@ -810,7 +850,7 @@ void StartAutoOrient() {
 // chamado a cada ~100 ms enquanto espera: le o resultado que a DLL deposita na memoria compartilhada
 void PollAutoOrient() {
   if (!g_orientWaiting) return;
-  auto *h = g_orientMap ? static_cast<CentralScreenHeader *>(MapViewOfFile(g_orientMap, FILE_MAP_ALL_ACCESS, 0, 0, 0)) : nullptr;
+  auto *h = OrientView();
   if (!h) {
     g_orientWaiting = false;
     PostToUi(R"({"type":"autoOrient","state":"erro","text":"Perdi a ligacao com a tela do jogo"})");
@@ -822,13 +862,13 @@ void PollAutoOrient() {
     h->calibState = CENTRAL_CALIB_OFF;  // a DLL volta ao normal
     g_orientWaiting = false;
     if (flip == 0xFFFFFFFFu) {
-      PostToUi(R"({"type":"autoOrient","state":"erro","text":"Nao consegui ler as cores na tela. Tente de novo com o mapa aparecendo no GPS."})");
+      PostToUi(R"({"type":"autoOrient","state":"erro","text":"Nao achei a tela do GPS na imagem do jogo. Fique na camera de dentro da cabine, olhando o GPS, e tente de novo. Nada foi mudado."})");
     } else {
       std::string msg = "{\"type\":\"autoOrient\",\"state\":\"pronto\",\"flipx\":" + std::string((flip & 1) ? "true" : "false") +
                         ",\"flipy\":" + std::string((flip & 2) ? "true" : "false") + "}";
       PostToUi(msg);
     }
-  } else if (GetTickCount64() - g_orientStarted > 8000) {
+  } else if (GetTickCount64() - g_orientStarted > 20000) {  // a DLL desiste sozinha em 15 s (14 quadros de listras)
     g_orientWaiting = false;
     if (h->calibState != CENTRAL_CALIB_OFF) h->calibState = CENTRAL_CALIB_OFF;
         PostToUi(R"({"type":"autoOrient","state":"erro","text":"A tela nao respondeu. Confira se o mod da tela da cabine esta ativo."})");

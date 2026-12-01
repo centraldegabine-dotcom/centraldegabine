@@ -37,6 +37,7 @@
 #include "central_ats_screen_shm.h"
 #include "central_ats_input_shm.h"
 #include "central_ats_shm.h"
+#include "screen_logic.h"
 
 namespace {
 
@@ -250,17 +251,28 @@ bool g_calibrate = false;
 char g_calTrucks[8][64] = {};  // "Nome do caminhão: calibrar" calibra só nesse caminhão
 int g_calTruckCount = 0;
 bool g_lastCalib = false;  // a última imagem enviada era a grade
-// Auto-orientação (fim do "de cabeça pra baixo" em qualquer caminhão). O app pede pela memória
-// compartilhada; a DLL manda uma imagem de teste com cantos de cor diferente, lê de volta a superfície
-// do jogo e mede em que canto cada cor caiu. Assim descobre se a tela precisa de flipx e/ou flipy.
-bool g_orientActive = false;      // o app pediu a auto-orientação e ainda não terminou
-ID3D11Texture2D *g_orientStage = nullptr;  // cópia de leitura (staging) para medir a superfície
-bool g_orientPending = false;              // pediu a cópia, espera chegar
-ID3D11Resource *g_orientTarget = nullptr;  // superfície que está sendo medida (g_texMutex)
-ULONGLONG g_orientAt = 0;                  // quando começou
-// override de orientação por caminhão (lido de "central_ats_screen.auto.ini", gravado pela
-// auto-orientação): chave = código do caminhão em minúsculas, valor = bit1 flipX / bit2 flipY
-struct OrientFix { char truck[64]; uint32_t flip; };
+// Auto-medição da tela (área visível + "de cabeça pra baixo", em qualquer caminhão). O app pede pela
+// memória compartilhada; a DLL mostra na tela da cabine uma sequência de listras pretas e brancas
+// (screen_logic::draw_code_pattern), copia a imagem final do jogo (o que o jogador vê) a cada uma e
+// descobre qual pedaço da textura aparece na cabine e em que posição (screen_logic::CodeDecoder).
+// Antes lia a superfície do jogo, que nunca recebe a nossa imagem (a Central entra trocando a view na
+// hora de desenhar): o resultado era ruído e apagava o flipy certo.
+bool g_orientActive = false;      // o app pediu a auto-medição e ainda não terminou
+int g_orientPhase = 0;            // 1 = mostrando o quadro g_orientPattern, 2 = esperando a cópia dele
+int g_orientPattern = 0;          // qual quadro de listras está na tela (0 preto, 1 branco, 2.. listras)
+int g_orientShown = -1;           // o último quadro que upload_live mandou de fato para a textura
+ULONGLONG g_orientBegan = 0, g_orientShownAt = 0;
+ID3D11Texture2D *g_orientShot = nullptr;  // cópia de leitura da imagem final
+void probe_stop();                         // exploração da tela inteira (mais abaixo)
+extern bool g_probeActive;
+screen_logic::CodeDecoder g_orientDec;
+// superfícies que receberam as listras (a área medida vale para elas): largura, altura, tela inteira
+struct OrientTarget { UINT w, h; bool composite; };
+std::vector<OrientTarget> g_orientTargets;  // g_texMutex
+// override por caminhão (lido de "central_ats_screen.auto.ini", gravado pela auto-medição):
+// chave = código do caminhão em minúsculas; flip = bit1 flipX / bit2 flipY; áreas medidas por superfície
+struct AreaFix { UINT w, h, x0, y0, x1, y1; bool composite; };
+struct OrientFix { char truck[64]; uint32_t flip; AreaFix areas[4]; int areaCount; };
 OrientFix g_orientFixes[160];
 int g_orientFixCount = 0;
 wchar_t g_iniPath[MAX_PATH] = {};
@@ -595,7 +607,7 @@ const Size *size_for(const D3D11_TEXTURE2D_DESC &d, bool composite = false) {
       }
       continue;
     }
-    if (g_truck[0] && strstr(g_truck, z.truck)) {
+    if (g_truck[0] && screen_logic::truck_matches(g_truck,z.truck)) {
       if (!truckFirst) truckFirst = &z;
       if (z.composite) {
         if (!truckComp) truckComp = &z;
@@ -614,7 +626,7 @@ const Size *size_for(const D3D11_TEXTURE2D_DESC &d, bool composite = false) {
 bool calibrating() {
   if (g_calibrate) return true;
   for (int i = 0; i < g_calTruckCount; ++i)
-    if (g_truck[0] && strstr(g_truck, g_calTrucks[i])) return true;
+    if (g_truck[0] && screen_logic::truck_matches(g_truck,g_calTrucks[i])) return true;
   return false;
 }
 // Grade de calibração: 8x8 casas, cada uma com o número "linha coluna" (00..77)
@@ -651,10 +663,11 @@ void draw_calibration(uint8_t *out, UINT w, UINT h, bool flipX = false, bool fli
   }
 }
 
-// ---------- Auto-orientação: override por caminhão gravado pela própria auto-orientação ----------
+// ---------- Auto-medição: override por caminhão gravado pela própria DLL ----------
 // Fica em "central_ats_screen.auto.ini", ao lado do .ini gerado (que nunca é tocado). Formato:
-//   codigo.do.caminhao flipx flipy      (flipx/flipy presentes ou ausentes em cada linha)
-// Uma linha por caminhão; vale a última. É lido depois do .ini principal e sobrescreve os flips.
+//   codigo.do.caminhao [flipx] [flipy] quadro [area=1024x1024:X0,Y0,X1,Y1] [area=1024x1024i:...]
+// ("i" depois do tamanho = tela inteira). Uma linha por caminhão. É lido depois do .ini principal e
+// sobrescreve o flip e a área desse caminhão. A calibração manual do app apaga a linha do caminhão.
 void lower_ascii(char *s);  // definida mais abaixo
 
 void orient_fix_path(wchar_t *out) {
@@ -663,26 +676,50 @@ void orient_fix_path(wchar_t *out) {
   if (dot) wcscpy_s(dot, MAX_PATH - (dot - out), L".auto.ini");
 }
 
+// "area=WxH[i]:X0,Y0,X1,Y1" (várias na mesma linha)
+int parse_area_fixes(const char *line, AreaFix (&out)[4]) {
+  int n = 0;
+  for (const char *p = strstr(line, "area="); p && n < 4; p = strstr(p + 5, "area=")) {
+    AreaFix a = {};
+    if (sscanf_s(p + 5, "%ux%u", &a.w, &a.h) != 2) continue;
+    const char *colon = strchr(p, ':');
+    if (!colon) continue;
+    a.composite = colon[-1] == 'i';
+    if (sscanf_s(colon + 1, "%u,%u,%u,%u", &a.x0, &a.y0, &a.x1, &a.y1) != 4) continue;
+    if (!a.w || !a.h || a.x1 <= a.x0 || a.y1 <= a.y0 || a.x1 > a.w || a.y1 > a.h) continue;
+    out[n++] = a;
+  }
+  return n;
+}
+
 void load_orientation_fixes() {
   g_orientFixCount = 0;
   wchar_t path[MAX_PATH];
   orient_fix_path(path);
   FILE *f = nullptr;
   if (_wfopen_s(&f, path, L"r") || !f) return;
-  char line[200];
+  char line[400];
+  int old = 0;
   while (fgets(line, sizeof(line), f) && g_orientFixCount < 160) {
     char truck[64] = {};
-    uint32_t flip = 0;
     if (sscanf_s(line, "%63s", truck, static_cast<unsigned>(sizeof(truck))) != 1) continue;
+    // só vale o que foi medido na imagem final ("quadro"). As linhas sem essa marca vieram da medição
+    // antiga, que lia a superfície errada: valiam como "sem flip" e tiravam o flipy certo do .ini.
+    if (!strstr(line, " quadro")) {
+      ++old;
+      continue;
+    }
     lower_ascii(truck);
-    if (strstr(line, "flipx")) flip |= 1;
-    if (strstr(line, "flipy")) flip |= 2;
-    strcpy_s(g_orientFixes[g_orientFixCount].truck, truck);
-    g_orientFixes[g_orientFixCount].flip = flip;
-    ++g_orientFixCount;
+    OrientFix &fx = g_orientFixes[g_orientFixCount++];
+    fx = {};
+    strcpy_s(fx.truck, truck);
+    if (strstr(line, "flipx")) fx.flip |= 1;
+    if (strstr(line, "flipy")) fx.flip |= 2;
+    fx.areaCount = parse_area_fixes(line, fx.areas);
   }
   fclose(f);
-  if (g_orientFixCount) log("Orientacao: %d ajuste(s) automatico(s) carregado(s)", g_orientFixCount);
+  if (g_orientFixCount) log("Auto-medicao: %d caminhao(oes) com ajuste medido no .auto.ini", g_orientFixCount);
+  if (old) log("Orientacao: ignorando %d ajuste(s) antigo(s) do .auto.ini (medidos do jeito velho); vale o flip do .ini", old);
 }
 
 // aplica o override no caminhão atual: devolve true se mudou flipX/flipY de alguma Size dele
@@ -691,7 +728,7 @@ bool apply_orientation_fix(uint32_t flip) {
   bool changed = false;
   for (int i = 0; i < g_extraCount; ++i) {
     Size &z = g_extraSizes[i];
-    if (!z.truck[0] || !strstr(g_truck, z.truck)) continue;
+    if (!z.truck[0] || !screen_logic::truck_matches(g_truck,z.truck)) continue;
     const bool fx = (flip & 1) != 0, fy = (flip & 2) != 0;
     if (z.flipX != fx || z.flipY != fy) {
       z.flipX = fx;
@@ -702,137 +739,136 @@ bool apply_orientation_fix(uint32_t flip) {
   return changed;
 }
 
-// Grava o resultado da auto-orientação no .auto.ini (reescreve o arquivo inteiro com o caminhão atual).
-// Chamar com a telemetria lida (g_truck preenchido). Retorna o flip gravado.
-void save_orientation_fix(uint32_t flip) {
+const char *truck_key() {
+  const char *id = strrchr(g_truck, ' ');
+  return id ? id + 1 : g_truck;
+}
+
+// aplica a área medida: muda as linhas desse caminhão para essa superfície; se o caminhão não tem linha
+// própria (caminhão de mod usando a linha geral), cria uma só para ele, com o resto copiado da geral
+// A proporção da tela física deste caminhão, se alguma linha dele tem "proporcao=" (a tela do painel é
+// a mesma, seja qual for a superfície). A área medida em pixels da textura nem sempre tem a proporção
+// da tela: no Scania 2025 a parte do mapa que aparece é 506x345 (1,47) numa tela 16:9, e a Central
+// saía esticada para os lados.
+bool truck_aspect(UINT &pw, UINT &ph) {
+  for (int i = 0; i < g_extraCount; ++i) {
+    const Size &z = g_extraSizes[i];
+    if (!z.truck[0] || z.screen || !z.pw || !z.ph || !screen_logic::truck_matches(g_truck, z.truck)) continue;
+    pw = z.pw;
+    ph = z.ph;
+    return true;
+  }
+  return false;
+}
+
+bool apply_area_fix(const AreaFix &a) {
+  if (!g_truck[0]) return false;
+  bool found = false, changed = false;
+  UINT apw = 0, aph = 0;
+  const bool aspect = truck_aspect(apw, aph);
+  for (int i = 0; i < g_extraCount; ++i) {
+    Size &z = g_extraSizes[i];
+    if (!z.truck[0] || z.screen || z.w != a.w || z.h != a.h || z.composite != a.composite) continue;
+    if (!screen_logic::truck_matches(g_truck, z.truck)) continue;
+    found = true;
+    if (!z.pw && aspect) {
+      z.pw = apw;
+      z.ph = aph;
+      changed = true;
+    }
+    if (z.x0 != a.x0 || z.y0 != a.y0 || z.x1 != a.x1 || z.y1 != a.y1) {
+      z.x0 = a.x0;
+      z.y0 = a.y0;
+      z.x1 = a.x1;
+      z.y1 = a.y1;
+      changed = true;
+    }
+  }
+  if (found || g_extraCount >= kMaxSizes) return changed;
+  D3D11_TEXTURE2D_DESC d = {};
+  d.Width = a.w;
+  d.Height = a.h;
+  const Size *base = size_for(d, a.composite);
+  Size &z = g_extraSizes[g_extraCount++];
+  z = base ? *base : Size{};
+  z.w = a.w;
+  z.h = a.h;
+  z.x0 = a.x0;
+  z.y0 = a.y0;
+  z.x1 = a.x1;
+  z.y1 = a.y1;
+  z.screen = 0;
+  z.composite = a.composite;
+  if (!z.pw && aspect) {
+    z.pw = apw;
+    z.ph = aph;
+  }
+  strcpy_s(z.truck, truck_key());
+  return true;
+}
+
+// o caminhão dirigido tem ajuste medido? aplica (chamar depois de ler o .ini e ao trocar de caminhão)
+bool apply_fixes_for_truck() {
+  if (!g_truck[0]) return false;
+  bool changed = false;
+  for (int i = 0; i < g_orientFixCount; ++i) {
+    const OrientFix &fx = g_orientFixes[i];
+    if (strcmp(fx.truck, truck_key()) != 0) continue;
+    for (int k = 0; k < fx.areaCount; ++k) changed = apply_area_fix(fx.areas[k]) || changed;
+    changed = apply_orientation_fix(fx.flip) || changed;
+  }
+  return changed;
+}
+
+// Grava o resultado da auto-medição no .auto.ini (reescreve o arquivo com a linha do caminhão atual).
+// As áreas já medidas de outras superfícies desse caminhão continuam (junta com as novas).
+void save_orientation_fix(uint32_t flip, const std::vector<AreaFix> &areas) {
   if (!g_truck[0]) return;
   // o código "marca modelo id" não serve como chave: usa o truckId (última palavra), em minúsculas.
-  const char *id = strrchr(g_truck, ' ');
-  char key[64] = {};
-  strcpy_s(key, id ? id + 1 : g_truck);
-    // junta as linhas já existentes (sem a deste caminhão)
+  const char *key = truck_key();
   std::vector<std::string> lines;
+  std::vector<AreaFix> all;
   wchar_t path[MAX_PATH];
   orient_fix_path(path);
   FILE *f = nullptr;
   if (_wfopen_s(&f, path, L"r") == 0 && f) {
-    char line[200];
+    char line[400];
     while (fgets(line, sizeof(line), f)) {
       char first[64] = {};
       if (sscanf_s(line, "%63s", first, static_cast<unsigned>(sizeof(first))) != 1) continue;
-      char lower[64];
-      strcpy_s(lower, first);
-      lower_ascii(lower);
-      if (strcmp(lower, key) == 0) continue;  // substitui esta
+      lower_ascii(first);
+      if (strcmp(first, key) == 0) {  // substitui esta (guardando as áreas medidas antes)
+        AreaFix old[4];
+        if (strstr(line, " quadro"))
+          for (int k = 0, n = parse_area_fixes(line, old); k < n; ++k) all.push_back(old[k]);
+        continue;
+      }
       lines.push_back(line);
       if (!lines.back().empty() && lines.back().back() != '\n') lines.back() += '\n';
     }
     fclose(f);
   }
-  {
-    std::string nl = key;
-    if (flip & 1) nl += " flipx";
-    if (flip & 2) nl += " flipy";
-    nl += "\n";
-    lines.push_back(nl);
+  for (const AreaFix &a : areas) {
+    all.erase(std::remove_if(all.begin(), all.end(), [&](const AreaFix &o) { return o.w == a.w && o.h == a.h && o.composite == a.composite; }),
+              all.end());
+    all.push_back(a);
   }
+  if (all.size() > 4) all.erase(all.begin(), all.end() - 4);
+  std::string nl = key;
+  if (flip & 1) nl += " flipx";
+  if (flip & 2) nl += " flipy";
+  nl += " quadro";  // medido na imagem final (as linhas sem essa marca são ignoradas)
+  for (const AreaFix &a : all) {
+    char b[80];
+    _snprintf_s(b, _TRUNCATE, " area=%ux%u%s:%u,%u,%u,%u", a.w, a.h, a.composite ? "i" : "", a.x0, a.y0, a.x1, a.y1);
+    nl += b;
+  }
+  lines.push_back(nl + "\n");
   if (_wfopen_s(&f, path, L"w") != 0 || !f) return;
   for (const auto &l : lines) fputs(l.c_str(), f);
   fclose(f);
-  log("Orientacao: gravado %s -> flip %s%s", key, (flip & 1) ? "X " : "", (flip & 2) ? "Y" : "");
-}
-
-// ---------- Auto-orientação: imagem de teste ---------- (a diagonal "marca" a ordem,
-// então mesmo que a tela venha virada ou espelhada dá para saber exatamente onde cada canto caiu):
-//   canto de cima-esquerda  = VERMELHO
-//   canto de cima-direita   = VERDE
-//   canto de baixo-esquerda = AZUL
-//   canto de baixo-direita  = AMARELO
-// O MEIO fica preto. A DLL lê de volta a superfície e procura onde cada cor apareceu.
-void draw_orient_test(uint8_t *out, UINT w, UINT h) {
-  const UINT bw = (std::max)(1u, w / 5), bh = (std::max)(1u, h / 5);  // bloco = 1/5 da tela, num canto
-  struct Corner { UINT x, y; uint8_t r, g, b; } cs[4] = {
-      {0, 0, 230, 20, 20},                 // cima-esquerda: vermelho
-      {w - bw, 0, 20, 220, 20},            // cima-direita: verde
-      {0, h - bh, 20, 40, 230},            // baixo-esquerda: azul
-      {w - bw, h - bh, 230, 220, 20},      // baixo-direita: amarelo
-  };
-  for (UINT y = 0; y < h; ++y) {
-    for (UINT x = 0; x < w; ++x) {
-      uint8_t *p = out + (static_cast<size_t>(y) * w + x) * 4;
-      p[0] = p[1] = p[2] = 0;
-      p[3] = 255;
-      for (const auto &c : cs)
-        if (x >= c.x && x < c.x + bw && y >= c.y && y < c.y + bh) {
-          p[0] = c.b;  // BGRA na memória
-          p[1] = c.g;
-          p[2] = c.r;
-          break;
-        }
-    }
-  }
-}
-
-// Qual canto (0=CE,1=CD,2=BE,3=BD) de uma amostra RGB? -1 = nenhum (meio/preto)
-int orient_corner(uint8_t r, uint8_t g, uint8_t b) {
-  if (r > 140 && g < 100 && b < 100) return 0;  // vermelho
-  if (g > 130 && r < 100 && b < 100) return 1;  // verde
-  if (b > 140 && r < 100 && g < 110) return 2;  // azul
-  if (r > 140 && g > 130 && b < 100) return 3;  // amarelo
-  return -1;
-}
-
-// Lê a imagem já trazida para a memória (BGRA, "w"x"h") e devolve o resultado da orientação:
-// procura em que canto da tela cada cor caiu e, comparando com o desenho original, diz se está
-// virada em X (espelhada) e/ou em Y (de cabeça para baixo). Devolve bit 1 = flipX, bit 2 = flipY.
-// Se não achou as cores (tela preta, formato estranho), devolve 0xFFFFFFFF (não sei).
-uint32_t orient_from_pixels(const uint8_t *buf, UINT w, UINT h, UINT stride) {
-  // amostra uma região de 2 px em cada canto (evita borda) e pega a cor dominante ali
-  auto sample = [&](UINT rx0, UINT ry0, UINT rw, UINT rh, uint8_t &r, uint8_t &g, uint8_t &be) {
-    uint64_t sr = 0, sg = 0, sb = 0, n = 0;
-    for (UINT y = ry0; y < ry0 + rh && y < h; ++y) {
-      const uint8_t *row = buf + static_cast<size_t>(y) * stride;
-      for (UINT x = rx0; x < rx0 + rw && x < w; ++x, ++n) {
-        const uint8_t *p = row + static_cast<size_t>(x) * 4;
-        sb += p[0]; sg += p[1]; sr += p[2];  // memória é BGRA
-      }
-    }
-    if (!n) n = 1;
-    r = static_cast<uint8_t>(sr / n); g = static_cast<uint8_t>(sg / n); be = static_cast<uint8_t>(sb / n);
-  };
-  const UINT bw = (std::max)(1u, w / 5), bh = (std::max)(1u, h / 5);
-  // pega o miolo de cada bloco de canto (borda pode ter anti-aliasing do jogo)
-  const UINT mw = (std::max)(2u, bw - 6), mh = (std::max)(2u, bh - 6);
-  struct Where { int tl = -1, tr = -1, bl = -1, br = -1; } seen;
-  uint8_t r, g, be;
-  sample(3, 3, mw, mh, r, g, be);                     seen.tl = orient_corner(r, g, be);
-  sample(w - bw + 3, 3, mw, mh, r, g, be);            seen.tr = orient_corner(r, g, be);
-  sample(3, h - bh + 3, mw, mh, r, g, be);            seen.bl = orient_corner(r, g, be);
-  sample(w - bw + 3, h - bh + 3, mw, mh, r, g, be);   seen.br = orient_corner(r, g, be);
-  // Esperado (desenho original): tl=0 vermelho, tr=1 verde, bl=2 azul, br=3 amarelo.
-  const int got[4] = {seen.tl, seen.tr, seen.bl, seen.br};
-  const int want[4] = {0, 1, 2, 3};  // na ordem CE, CD, BE, BD
-  // quantos cantos da tela estão com a cor "certa" para cada hipótese de flip
-  auto score = [&](bool fx, bool fy) {
-    int s = 0;
-    for (int c = 0; c < 4; ++c) {
-      if (got[c] < 0) continue;
-      // de qual canto ORIGINAL veio a cor vista em "c": com flipx inverte a coluna, com flipy a linha
-      int src = c;
-      if (fx) src ^= 1;  // coluna (bit 0 alterna esquerda/direita)
-      if (fy) src ^= 2;  // linha (bit 1 alterna cima/baixo)
-      if (want[src] == got[c]) ++s;
-    }
-    return s;
-  };
-  int sNone = score(false, false), sX = score(true, false);
-  int sY = score(false, true), sXY = score(true, true);
-  int best = sNone, flip = 0;
-  if (sX > best) { best = sX; flip = 1; }
-  if (sY > best) { best = sY; flip = 2; }
-  if (sXY > best) { best = sXY; flip = 3; }
-  if (best < 3) return 0xFFFFFFFFu;  // poucas cores certas: não confio no resultado
-  return static_cast<uint32_t>(flip);
+  log("Auto-medicao: gravado no .auto.ini: %s", nl.c_str());
+  load_orientation_fixes();
 }
 
 void lower_ascii(char *s) {
@@ -862,7 +898,10 @@ void load_size_config(HMODULE self) {
     return;
   }
   char raw[200];
+  int lineNo = 0;
+  std::vector<screen_logic::Area> areas;  // para conferir as linhas no fim (avisos no log)
   while (fgets(raw, sizeof(raw), f) && g_extraCount < kMaxSizes) {
+    ++lineNo;
     // "Nome do caminhão: 1024x1024 ..." -> separa o nome (antes do ':')
     char truck[64] = {};
     char *line = raw;
@@ -929,19 +968,19 @@ void load_size_config(HMODULE self) {
       g_sensitivity = sens;
       continue;
     }
-    UINT w = 0, h = 0, x0 = 0, y0 = 0, x1 = 0, y1 = 0;
-    const int n = sscanf_s(line, "%ux%u %u %u %u %u", &w, &h, &x0, &y0, &x1, &y1);
-    if (n < 2 || !w || !h) continue;
-    if (n < 6 || x1 <= x0 || y1 <= y0 || x1 > w || y1 > h) { x0 = 0; y0 = 0; x1 = w; y1 = h; }
-    // "flipy"/"flipx": a tela do painel mostra a imagem virada
+    // "1024x1024 X0 Y0 X1 Y1": "flipy"/"flipx" = a tela do painel mostra a imagem virada; "tela2" =
+    // superfície de um acessório (GPS de celular, navegador portátil) que mostra a segunda tela
+    screen_logic::Area a;
+    if (!screen_logic::parse_area(line, truck, a)) continue;
+    a.line = lineNo;
+    areas.push_back(a);
     Size &z = g_extraSizes[g_extraCount++];
-    // "tela2": superfície de um acessório (GPS de celular, navegador portátil) que mostra a segunda tela
-    z = {w, h, x0, y0, x1, y1, strstr(line, "flipx") != nullptr, strstr(line, "flipy") != nullptr, {}, static_cast<uint8_t>(strstr(line, "tela2") ? 1 : 0),
-         strstr(line, "tela_inteira") != nullptr, 0, 0};
+    z = {a.w, a.h, a.x0, a.y0, a.x1, a.y1, a.flipX, a.flipY, {}, static_cast<uint8_t>(a.screen ? 1 : 0), a.composite, a.pw, a.ph};
     strcpy_s(z.truck, truck);
-    if (const char *p = strstr(line, "proporcao=")) sscanf_s(p + 10, "%ux%u", &z.pw, &z.ph);
   }
   fclose(f);
+  // linhas que nunca valem (duas para a mesma tela) ou com área inválida: avisa em vez de calar
+  for (const std::string &w : screen_logic::validate_areas(areas)) log("AVISO: %s", w.c_str());
   for (int i = 0; i < g_extraCount; ++i) {
     const Size &z = g_extraSizes[i];
     log("Tela configurada: %s%s%ux%u, area %u,%u - %u,%u%s%s%s%s", z.truck, z.truck[0] ? ": " : "", z.w, z.h, z.x0, z.y0, z.x1, z.y1,
@@ -950,7 +989,8 @@ void load_size_config(HMODULE self) {
     if (g_calibrate) log("Modo calibracao: desenhando grade numerada nas telas");
   // ajustes de orientação aprendidos pela auto-orientação (central_ats_screen.auto.ini)
   load_orientation_fixes();
-  for (int i = 0; i < g_calTruckCount; ++i) log("Modo calibracao so no caminhao: %s", g_calTrucks[i]);
+  for (int i = 0; i < g_calTruckCount; ++i)
+    log("Modo calibracao so no caminhao: %s (AVISO: a grade fica no lugar da Central ate terminar ou cancelar a calibracao)", g_calTrucks[i]);
   if (g_mirTest) log("Camera do retrovisor: modo teste (o GPS mostra cada superficie com o numero dela)");
   else if (g_mirOn) log("Camera do retrovisor ligada: esquerda %u, direita %u%s, %s", g_mirLeft, g_mirRight, g_mirSwap ? " (lados trocados)" : "",
                         g_mirAllTrucks ? "em todos os caminhoes" : "so nos caminhoes com a linha no .ini");
@@ -986,21 +1026,23 @@ void refresh_config_and_truck() {
         if (strcmp(now_truck, g_truck) != 0) {
       strcpy_s(g_truck, now_truck);
       log("Caminhao: %s", g_truck);
-      // aplica o ajuste de orientação aprendido para este caminhão (se houver); o .auto.ini é lido
-      // de novo aqui porque ele pode ter sido gravado pela auto-orientação da sessão anterior
+      // o .auto.ini é lido de novo aqui porque pode ter sido gravado pela auto-medição da sessão anterior
       load_orientation_fixes();
-      const char *id = strrchr(g_truck, ' ');
-      for (int i = 0; i < g_orientFixCount; ++i)
-        if (strcmp(g_orientFixes[i].truck, id ? id + 1 : g_truck) == 0 && apply_orientation_fix(g_orientFixes[i].flip))
-          ++g_cursorVer;  // redesenha com a orientação certa
       changed = true;
     }
   }
   if (changed) {
+    // área e flip medidos para este caminhão. Também depois de reler o .ini: antes o ajuste só era
+    // aplicado ao trocar de caminhão, e qualquer gravação no .ini (calibrar, app) apagava ele até lá
+    if (apply_fixes_for_truck()) {
+      UINT pw = 0, ph = 0;
+      truck_aspect(pw, ph);
+      log("Auto-medicao: usando a area/orientacao medida para %s (proporcao da tela %s%ux%u)", truck_key(), pw ? "" : "da area, ", pw, ph);
+    }
     ++g_cursorVer;  // redesenha as telas com a área certa
     bool comp = false;
     for (int i = 0; i < g_extraCount; ++i)
-      comp = comp || (g_extraSizes[i].composite && g_truck[0] && strstr(g_truck, g_extraSizes[i].truck));
+      comp = comp || (g_extraSizes[i].composite && g_truck[0] && screen_logic::truck_matches(g_truck,g_extraSizes[i].truck));
     g_compositeTruck = comp;
     std::lock_guard<std::mutex> lock(g_texMutex);
     g_notScreen.clear();  // os tamanhos de tela podem ter mudado
@@ -1023,7 +1065,7 @@ bool truck_composite_size(UINT w, UINT h) {
   if (!g_truck[0]) return false;
   for (int i = 0; i < g_extraCount; ++i) {
     const Size &z = g_extraSizes[i];
-    if (z.composite && z.w == w && z.h == h && z.truck[0] && strstr(g_truck, z.truck)) return true;
+    if (z.composite && z.w == w && z.h == h && z.truck[0] && screen_logic::truck_matches(g_truck,z.truck)) return true;
   }
   return false;
 }
@@ -1035,7 +1077,7 @@ bool truck_screen_related_size(UINT w, UINT h) {
   if (!g_truck[0]) return false;
   for (int i = 0; i < g_extraCount; ++i) {
     const Size &z = g_extraSizes[i];
-    if (!z.composite || !z.truck[0] || !strstr(g_truck, z.truck)) continue;
+    if (!z.composite || !z.truck[0] || !screen_logic::truck_matches(g_truck,z.truck)) continue;
     if (w == z.w && h == z.h) return true;
     if (w * 2 == z.w && h * 2 == z.h) return true;  // cópia reduzida da tela do veículo
     if (w == z.w && h * 2 == z.h) return true;      // faixa do mesmo painel (ex.: 512x256 num 512x512)
@@ -1272,7 +1314,7 @@ int blinker_side() {
 bool truck_has_camera() {
   if (g_mirAllTrucks) return true;
   for (int i = 0; i < g_mirTruckCount; ++i)
-    if (g_truck[0] && strstr(g_truck, g_mirTrucks[i])) return true;
+    if (g_truck[0] && screen_logic::truck_matches(g_truck,g_mirTrucks[i])) return true;
   return false;
 }
 
@@ -1396,126 +1438,32 @@ struct BufKey {
 BufKey g_bufKey = {};
 bool g_bufKeyOk = false;
 
-// ---------- Auto-orientação: medição de volta ----------
-// Pede à placa de vídeo uma cópia de leitura da tela principal e, quando chegar (num quadro depois),
-// mede a posição dos cantos. O resultado vai para a memória compartilhada (reserved=CENTRAL_CALIB_DONE,
-// autoFlip = bit1 flipX / bit2 flipY) e a DLL grava no .ini.
-void orient_measure(ID3D11DeviceContext *ctx) {
-  if (!g_orientActive || !g_frame) return;
-  // já terminou? (o app troca calibState para OFF quando pega o resultado)
-  if (g_frame->calibState == CENTRAL_CALIB_OFF) {
-    g_orientActive = false;
-    g_orientPending = false;
-    return;
-  }
-  // (chamado de upload_live, que já segura g_texMutex: não travamos de novo)
-  if (g_live.empty()) return;
-  // a tela que o jogador está vendo: a tela inteira (composite) quando existe; senão a primeira do
-  // painel. Antes pegava a primeira que não era do acessório e, num Scania com tela inteira, media o
-  // mapa de 1024x1024 (que nem aparece na cabine) — a imagem de teste nunca era achada e ficava no laço.
-  LiveTarget *t = nullptr;
-  bool anyComposite = false;
-  for (auto &lt : g_live) anyComposite = anyComposite || lt.composite;
-  for (auto &lt : g_live) {
-    if (lt.screen) continue;
-    if (anyComposite && !lt.composite) continue;
-    t = &lt;
-    break;
-  }
-  if (!t)
-    for (auto &lt : g_live)
-      if (!lt.screen) { t = &lt; break; }
-  if (!t) return;
-  const UINT W = t->desc.Width, H = t->desc.Height;
-  // 1) a cópia pedida já chegou? lê sem esperar a placa de vídeo
-  if (g_orientPending && g_orientStage && g_orientTarget == t->rt) {
-    D3D11_MAPPED_SUBRESOURCE m;
-    if (SUCCEEDED(ctx->Map(g_orientStage, 0, D3D11_MAP_READ, D3D11_MAP_FLAG_DO_NOT_WAIT, &m))) {
-      const uint32_t flip = orient_from_pixels(static_cast<const uint8_t *>(m.pData), W, H, m.RowPitch);
-      ctx->Unmap(g_orientStage, 0);
-      g_orientPending = false;
-      static int orientTries = 0;
-            if (flip != 0xFFFFFFFFu) {
-              orientTries = 0;
-              CentralScreenHeader *fr = const_cast<CentralScreenHeader *>(g_frame);
-              fr->autoFlip = flip;
-              MemoryBarrier();
-              fr->calibState = CENTRAL_CALIB_DONE;
-              log("Auto-orientacao: tela %ux%u, flip %s%s", W, H, (flip & 1) ? "X " : "", (flip & 2) ? "Y" : "",
-                  flip == 0 ? "(nada) \xe2\x80\x94 imagem ja em pe" : "");
-              // grava no .auto.ini e já aplica agora (a tela redesenha com a orientação certa)
-              save_orientation_fix(flip);
-              if (apply_orientation_fix(flip)) {
-                ++g_cursorVer;          // força redesenho
-                for (auto &lt : g_live) lt.seq = 0;
-                g_bufKeyOk = false;
-              }
-            } else {
-        // não achou as cores: tenta de novo no próximo quadro (a imagem de teste pode não ter chegado).
-        // Depois de algumas tentativas (tela que não mostra a imagem de teste, como a tela inteira de
-        // alguns caminhões), responde "pronto" mantendo o flip do .ini — senão fica num laço e o app
-        // termina com "A tela não respondeu".
-        if (++orientTries >= 6) {
-          CentralScreenHeader *fr = const_cast<CentralScreenHeader *>(g_frame);
-          fr->autoFlip = 0;
-          MemoryBarrier();
-          fr->calibState = CENTRAL_CALIB_DONE;
-          orientTries = 0;
-          log("Auto-orientacao: nao deu para medir a tela %ux%u; mantendo a orientacao do .ini", W, H);
-        } else {
-          log("Auto-orientacao: nao achei as cores na tela %ux%u, tentando de novo", W, H);
-        }
-      }
-      g_orientActive = false;
-      return;
-    }
-    return;  // ainda copiando
-  }
-  // 2) pede a cópia (staging, mesmo formato)
-  D3D11_TEXTURE2D_DESC sd = t->desc;
-  sd.MipLevels = 1;
-  sd.Usage = D3D11_USAGE_STAGING;
-  sd.BindFlags = 0;
-  sd.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-  sd.MiscFlags = 0;
-    D3D11_TEXTURE2D_DESC have = {};
-  if (g_orientStage) g_orientStage->GetDesc(&have);
-  if (!g_orientStage || have.Width != sd.Width || have.Height != sd.Height || have.Format != sd.Format) {
-    if (g_orientStage) g_orientStage->Release();
-    g_orientStage = nullptr;
-    ID3D11Device *dev = nullptr;
-    ctx->GetDevice(&dev);
-    if (!dev) { g_orientActive = false; return; }
-    dev->CreateTexture2D(&sd, nullptr, &g_orientStage);
-    dev->Release();
-    if (!g_orientStage) { g_orientActive = false; return; }
-  }
-  ctx->CopyResource(g_orientStage, t->rt);
-  g_orientTarget = t->rt;
-  g_orientPending = true;
-}
-
 // Atualiza nossas cópias (todos os níveis) com a imagem mais nova da Central
 extern std::atomic<bool> g_wholeActive;  // definida mais abaixo (tela inteira já achada)
 
 void upload_live(ID3D11DeviceContext *ctx) {
   if (!g_anyLive || !open_frames() || g_frame->magic != CENTRAL_SCREEN_MAGIC) return;
-    // o app pediu a auto-orientação (calibState = CENTRAL_CALIB_REQUEST): começa a mandar a imagem de teste
+  // o app pediu a auto-medição (calibState = CENTRAL_CALIB_REQUEST): começa a mandar as listras
+  // (vale também para a tela inteira: a medição é na imagem final, então qualquer tela que apareça na
+  // cabine serve; se as listras não aparecerem, nada é gravado)
   if (g_frame->calibState == CENTRAL_CALIB_REQUEST && !g_orientActive) {
-    if (g_wholeActive) {
-      // tela inteira: a orientação já vem do flip da linha do .ini; a imagem de teste não fica
-      // visível nela e o teste ficava em laço ("não achei as cores"). Responde pronto, sem medir.
-      CentralScreenHeader *fr = const_cast<CentralScreenHeader *>(g_frame);
-      fr->autoFlip = 0;
-      MemoryBarrier();
-      fr->calibState = CENTRAL_CALIB_DONE;
-      log("Auto-orientacao: tela inteira (orientacao pelo .ini)");
-    } else {
-      g_orientActive = true;
-      g_orientTarget = nullptr;
-      g_orientPending = false;
-      log("Auto-orientacao pedida: mandando a imagem de teste e medindo a tela");
+    if (g_probeActive) {  // as listras da exploração atrapalhariam a medição
+      log("Explorar: parei (o app pediu o Auto-corrigir de novo)");
+      probe_stop();
     }
+    g_orientActive = true;
+    g_orientPhase = 1;
+    g_orientPattern = 0;
+    g_orientShown = -1;
+    g_orientDec.reset();
+    g_orientBegan = GetTickCount64();
+    {
+      std::lock_guard<std::mutex> lock(g_texMutex);
+      g_orientTargets.clear();
+    }
+    const_cast<CentralScreenHeader *>(g_frame)->calibState = CENTRAL_CALIB_MEASURING;
+    ++g_cursorVer;
+    log("Auto-medicao pedida: listras na tela da cabine, lendo na imagem do jogo (area visivel e orientacao)");
   }
   // Central fechada há mais de 3 s: deixa o GPS normal do jogo
   if (GetTickCount64() - g_frame->updatedTick > 3000) {
@@ -1558,7 +1506,7 @@ void upload_live(ID3D11DeviceContext *ctx) {
       if (g_frame->reserved != area) const_cast<CentralScreenHeader *>(g_frame)->reserved = area;
     }
     // saindo da calibração: manda a textura inteira de novo (apaga a grade fora da área)
-    const bool full = calib || g_lastCalib || !z || (t.seq == 0 && t.cur == 0);
+    const bool full = calib || g_lastCalib || g_orientActive || !z || (t.seq == 0 && t.cur == 0);
     for (UINT mip = 0; mip < t.desc.MipLevels; ++mip) {
       const UINT tw = (std::max)(1u, t.desc.Width >> mip), th = (std::max)(1u, t.desc.Height >> mip);
       const size_t bytes = static_cast<size_t>(tw) * th * 4;
@@ -1573,8 +1521,8 @@ void upload_live(ID3D11DeviceContext *ctx) {
       if (reuse) {
         // já está pronta em buf
   } else if (g_orientActive) {
-        // auto-orientação: desenha a imagem de teste (cantos coloridos) na área visível da tela
-        draw_orient_test(buf.data(), tw, th);
+        // auto-medição: o quadro de listras da vez na textura INTEIRA (sem flip e sem área: é isso que se mede)
+        screen_logic::draw_code_pattern(buf.data(), tw, th, g_orientPattern);
   } else if (calib) {
         draw_calibration(buf.data(), tw, th, z && z->flipX, z && z->flipY);
   } else {
@@ -1629,15 +1577,23 @@ void upload_live(ID3D11DeviceContext *ctx) {
     t.seq = (cam || g_frame->seq == seq) ? seq : 0;
     t.ready = true;
     t.cur = cur;
+    if (g_orientActive) {
+      bool known = false;
+      for (const auto &o : g_orientTargets) known = known || (o.w == t.desc.Width && o.h == t.desc.Height && o.composite == t.composite);
+      if (!known) g_orientTargets.push_back({t.desc.Width, t.desc.Height, t.composite});
+    }
   }
   if (did) {
     lastUpload = nowMs;
     g_lastCalib = calibrating();
+    // o quadro de listras da vez acabou de ir para a textura: daqui conta o tempo até a cabine mostrar
+    if (g_orientActive && g_orientShown != g_orientPattern) {
+      g_orientShown = g_orientPattern;
+      g_orientShownAt = nowMs;
+    }
   }
     if (!g_liveHasImage) log("Primeira imagem da Central enviada para a tela ao vivo");
   g_liveHasImage = true;
-  // auto-orientação pedida pelo app: mede os cantos na superfície real depois de a imagem de teste aparecer
-  if (g_orientActive) orient_measure(ctx);
 }
 
 // Segunda tela: a textura inteira do acessório recebe a outra página da Central (sem cursor nem câmera).
@@ -2009,7 +1965,7 @@ void track_full_reads(ID3D11ShaderResourceView *const *views, UINT n) {
 }
 
 // ---------- Medição: quais superfícies a cabine usa ----------
-struct RtInfo { UINT w, h, fmt, mips, id; long ps, rt; };
+struct RtInfo { UINT w, h, fmt, mips, id; long ps, rt; ULONGLONG last = 0; };
 std::mutex g_diagMutex;
 std::unordered_map<ID3D11Resource *, RtInfo> g_rtInfo;
 std::unordered_map<ID3D11ShaderResourceView *, ID3D11Resource *> g_srvRes;
@@ -2056,7 +2012,10 @@ UINT diag_id(ID3D11Resource *res) {
 void diag_rt_bind(ID3D11Resource *res) {
   std::lock_guard<std::mutex> lock(g_diagMutex);
   auto r = g_rtInfo.find(res);
-  if (r != g_rtInfo.end()) r->second.rt++;
+  if (r != g_rtInfo.end()) {
+    r->second.rt++;
+    r->second.last = GetTickCount64();
+  }
 }
 
 // A cada 15 s: estado e as superfícies mais usadas pela cabine nesse intervalo
@@ -2164,6 +2123,10 @@ void gmap_publish(ID3D11DeviceContext *ctx) {
   g_gmapPending = false;
 }
 std::atomic<int> g_rtCalls{0};
+// exploração da tela inteira (definidas mais abaixo, perto de on_present)
+void probe_after_rt(ID3D11DeviceContext *ctx, ID3D11Resource *now);
+void probe_request();
+
 void after_set_render_targets(ID3D11DeviceContext *ctx, UINT count, ID3D11RenderTargetView *const *rtvs) {
   if (g_mp) return;
   if (g_rtCalls.fetch_add(1) == 0) log("Primeira troca de alvo de desenho vista");
@@ -2174,6 +2137,7 @@ void after_set_render_targets(ID3D11DeviceContext *ctx, UINT count, ID3D11Render
     diag_rt_bind(first);
   }
   t_curRT = first;
+  probe_after_rt(ctx, first);
   t_curFull = g_waitWhole && first && full_screen_size(first);
   if (g_mirOn && first) {
     std::lock_guard<std::mutex> lock(g_texMutex);
@@ -3335,6 +3299,385 @@ bool truckersmp_running() {
   return false;
 }
 
+// ---------- Auto-medição: listras lidas na imagem final do jogo ----------
+void orient_release_shots() {
+  if (g_orientShot) {
+    g_orientShot->Release();
+    g_orientShot = nullptr;
+  }
+}
+
+// volta a mostrar a Central (a tela inteira de novo, para apagar as listras)
+void orient_stop() {
+  g_orientActive = false;
+  g_orientPhase = 0;
+  g_orientShown = -1;
+  orient_release_shots();
+  g_orientDec.reset();
+  ++g_cursorVer;
+  std::lock_guard<std::mutex> lock(g_texMutex);
+  for (auto &lt : g_live) lt.seq = lt.cur = 0;
+  g_bufKeyOk = false;
+}
+
+void orient_finish(const screen_logic::ScreenMeasure &m) {
+  if (m.ok) {
+    log("Auto-medicao: %d pontos da tela na imagem, listras batem %.2f / %.2f -> %s", m.points, m.rx, m.ry,
+        m.flip == 0 ? "imagem ja em pe (sem flip)" : m.flip == 1 ? "flipx" : m.flip == 2 ? "flipy" : "flipx flipy");
+    std::vector<AreaFix> areas;
+    {
+      std::lock_guard<std::mutex> lock(g_texMutex);
+      for (const OrientTarget &o : g_orientTargets) {
+        AreaFix a = {o.w, o.h, 0, 0, 0, 0, o.composite};
+        a.x0 = static_cast<UINT>(std::lround(m.fx0 * o.w));
+        a.x1 = static_cast<UINT>(std::lround(m.fx1 * o.w));
+        a.y0 = static_cast<UINT>(std::lround(m.fy0 * o.h));
+        a.y1 = static_cast<UINT>(std::lround(m.fy1 * o.h));
+        a.x1 = (std::min)(a.x1, o.w);
+        a.y1 = (std::min)(a.y1, o.h);
+        if (a.x1 <= a.x0 || a.y1 <= a.y0) continue;
+        log("Auto-medicao: tela %ux%u%s -> area visivel %u,%u - %u,%u", o.w, o.h, o.composite ? " (tela inteira)" : "", a.x0, a.y0, a.x1,
+            a.y1);
+        areas.push_back(a);
+      }
+    }
+    save_orientation_fix(m.flip, areas);
+    for (const AreaFix &a : areas) apply_area_fix(a);
+    apply_orientation_fix(m.flip);
+  } else {
+    // nada é gravado: um resultado inventado aqui tirava o flip certo do .ini (o caso do Scania S)
+    log("AVISO: auto-medicao nao deu (%s). Nada gravado; fica o que o .ini diz. Fique na camera de dentro, olhando o GPS, e tente de novo",
+        m.why.c_str());
+  }
+  CentralScreenHeader *fr = const_cast<CentralScreenHeader *>(g_frame);
+  fr->autoFlip = m.ok ? m.flip : 0xFFFFFFFFu;
+  MemoryBarrier();
+  fr->calibState = CENTRAL_CALIB_DONE;
+  orient_stop();
+  // caminhão com tela inteira no .ini, mas ela ainda não foi achada (Scania 2025): explora as outras
+  // superfícies para descobrir onde o jogo desenha as barras dele
+  bool whole = false;
+  {
+    std::lock_guard<std::mutex> lock(g_texMutex);
+    for (const auto &t : g_live) whole = whole || t.composite;
+  }
+  if (g_compositeTruck && !whole) probe_request();
+}
+
+void orient_fail(const char *why) {
+  screen_logic::ScreenMeasure m;
+  m.why = why;
+  orient_finish(m);
+}
+
+// copia a imagem final do jogo (o que vai para o monitor) para a textura de leitura
+bool orient_shoot(IDXGISwapChain *swap, ID3D11Device *dev, ID3D11DeviceContext *ctx, ID3D11Texture2D *&shot, std::string &why) {
+  ID3D11Texture2D *bb = nullptr;
+  if (FAILED(swap->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void **>(&bb))) || !bb) {
+    why = "nao consegui pegar a imagem do jogo";
+    return false;
+  }
+  D3D11_TEXTURE2D_DESC d = {};
+  bb->GetDesc(&d);
+  bool rgba = false;
+  if (!is_rgba8(d.Format, rgba)) {
+    char b[96];
+    _snprintf_s(b, _TRUNCATE, "formato %d da imagem do jogo nao suportado", d.Format);
+    why = b;
+    bb->Release();
+    return false;
+  }
+  ID3D11Texture2D *from = bb, *resolved = nullptr;
+  if (d.SampleDesc.Count > 1) {
+    // imagem com antisserrilhado (MSAA): junta as amostras antes de copiar
+    D3D11_TEXTURE2D_DESC rd = d;
+    rd.SampleDesc = {1, 0};
+    rd.Usage = D3D11_USAGE_DEFAULT;
+    rd.BindFlags = 0;
+    rd.CPUAccessFlags = 0;
+    rd.MiscFlags = 0;
+    DXGI_FORMAT f = d.Format;
+    if (f == DXGI_FORMAT_B8G8R8A8_TYPELESS) f = DXGI_FORMAT_B8G8R8A8_UNORM;
+    if (f == DXGI_FORMAT_R8G8B8A8_TYPELESS) f = DXGI_FORMAT_R8G8B8A8_UNORM;
+    if (FAILED(dev->CreateTexture2D(&rd, nullptr, &resolved)) || !resolved) {
+      why = "nao consegui preparar a copia da imagem (MSAA)";
+      bb->Release();
+      return false;
+    }
+    ctx->ResolveSubresource(resolved, 0, bb, 0, f);
+    from = resolved;
+  }
+  // a mesma cópia de leitura serve para todos os quadros (só recria se a janela mudou de tamanho)
+  if (shot) {
+    D3D11_TEXTURE2D_DESC od = {};
+    shot->GetDesc(&od);
+    if (od.Width != d.Width || od.Height != d.Height || od.Format != d.Format) { shot->Release(); shot = nullptr; }
+  }
+  bool ok = shot != nullptr;
+  if (!ok) {
+    D3D11_TEXTURE2D_DESC sd = d;
+    sd.SampleDesc = {1, 0};
+    sd.MipLevels = 1;
+    sd.ArraySize = 1;
+    sd.Usage = D3D11_USAGE_STAGING;
+    sd.BindFlags = 0;
+    sd.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    sd.MiscFlags = 0;
+    ok = SUCCEEDED(dev->CreateTexture2D(&sd, nullptr, &shot)) && shot;
+  }
+  if (ok) ctx->CopyResource(shot, from);
+  else why = "nao consegui criar a copia de leitura da imagem";
+  if (resolved) resolved->Release();
+  bb->Release();
+  return ok;
+}
+
+// Roda a cada quadro, antes de desenharmos qualquer coisa por cima da imagem do jogo
+void orient_frame(IDXGISwapChain *swap, ID3D11Device *dev, ID3D11DeviceContext *ctx) {
+  if (!g_orientActive || !g_frame) return;
+  if (g_frame->calibState == CENTRAL_CALIB_OFF) {  // o app desistiu de esperar
+    log("Auto-medicao: o app cancelou");
+    orient_stop();
+    return;
+  }
+  const ULONGLONG now = GetTickCount64();
+  if (now - g_orientBegan > 15000) {
+    orient_fail(g_orientShown < 0 ? "a Central nao estava mandando imagem para a tela (o app esta aberto?)"
+                                  : "demorou demais (o jogo esta muito lento?)");
+    return;
+  }
+  // tempo para o quadro novo ir da textura até a imagem da cabine (alguns quadros do jogo)
+  constexpr ULONGLONG kShow = 350;
+  std::string why;
+  if (g_orientPhase == 1) {
+    if (g_orientShown != g_orientPattern || now - g_orientShownAt < kShow) return;
+    if (!orient_shoot(swap, dev, ctx, g_orientShot, why)) {
+      orient_fail(why.c_str());
+      return;
+    }
+    g_orientPhase = 2;
+    return;
+  }
+  if (g_orientPhase != 2 || !g_orientShot) return;
+  D3D11_TEXTURE2D_DESC d = {};
+  g_orientShot->GetDesc(&d);
+  D3D11_MAPPED_SUBRESOURCE mp;
+  if (FAILED(ctx->Map(g_orientShot, 0, D3D11_MAP_READ, D3D11_MAP_FLAG_DO_NOT_WAIT, &mp))) return;  // ainda copiando
+  const bool same = g_orientDec.add(g_orientPattern, static_cast<const uint8_t *>(mp.pData), mp.RowPitch, d.Width, d.Height);
+  ctx->Unmap(g_orientShot, 0);
+  if (!same) {
+    orient_fail("a janela do jogo mudou de tamanho no meio");
+    return;
+  }
+  if (g_orientPattern == 1) {
+    log("Auto-medicao: imagem %ux%u, %zu pontos acenderam com a tela branca", d.Width, d.Height, g_orientDec.lit());
+    if (g_orientDec.lit() < 200) {  // nem adianta mostrar as listras
+      orient_finish(g_orientDec.finish());
+      return;
+    }
+  }
+  if (++g_orientPattern < screen_logic::kCodePatterns) {
+    g_orientPhase = 1;
+    ++g_cursorVer;  // upload_live desenha o próximo quadro
+    return;
+  }
+  orient_finish(g_orientDec.finish());
+}
+
+// ---------- Exploração: qual superfície a cabine mostra de fato ----------
+// Em alguns caminhões (Scania 2025) o jogo monta a tela do GPS em outra superfície: o mapa entra no meio
+// e o jogo desenha por cima a barra lateral e a do ar-condicionado. A Central, que vai no mapa, fica
+// emoldurada por essas barras. Para achar essa superfície, depois do Auto-corrigir (só em caminhão com
+// "tela_inteira" no .ini que ainda não foi achada) a DLL pinta as listras em cada superfície que o jogo
+// desenha, uma por vez, logo depois de o jogo terminar de desenhar nela, e lê a imagem final: a que
+// acende a tela inteira (barras incluídas) é a que procuramos. Por enquanto só anota no log.
+struct ProbeTarget { ID3D11Resource *res; UINT id, w, h, fmt, mips; };
+std::vector<ProbeTarget> g_probeList;
+int g_probeIdx = -1;
+bool g_probeActive = false, g_probeWanted = false;
+ID3D11Texture2D *g_probeTex = nullptr, *g_probeShot = nullptr;
+int g_probePattern = 0, g_probePhase = 0, g_probeTexPattern = -1;
+ULONGLONG g_probeBegan = 0, g_probeShownAt = 0, g_probeTargetBegan = 0;
+ID3D11Resource *g_probePrevRT = nullptr;
+screen_logic::CodeDecoder g_probeDec;
+struct ProbeResult { UINT id, w, h, fmt; int points; bool ok; double fx0, fy0, fx1, fy1; uint32_t flip; };
+std::vector<ProbeResult> g_probeResults;
+
+// chamado a cada troca de alvo de desenho: o jogo acabou de desenhar na superfície explorada -> listras nela
+void probe_after_rt(ID3D11DeviceContext *ctx, ID3D11Resource *now) {
+  if (!g_probeActive || g_probeIdx < 0 || g_probeIdx >= static_cast<int>(g_probeList.size()) || !g_probeTex) {
+    g_probePrevRT = now;
+    return;
+  }
+  ID3D11Resource *target = g_probeList[g_probeIdx].res;
+  if (g_probePrevRT == target && now != target && g_probeTexPattern == g_probePattern)
+    ctx->CopySubresourceRegion(target, 0, 0, 0, 0, g_probeTex, 0, nullptr);
+  g_probePrevRT = now;
+}
+
+void probe_release_target() {
+  if (g_probeTex) {
+    g_probeTex->Release();
+    g_probeTex = nullptr;
+  }
+  g_probeTexPattern = -1;
+}
+
+void probe_stop() {
+  probe_release_target();
+  if (g_probeShot) {
+    g_probeShot->Release();
+    g_probeShot = nullptr;
+  }
+  for (auto &p : g_probeList) p.res->Release();
+  g_probeList.clear();
+  g_probeIdx = -1;
+  g_probeActive = false;
+  g_probeDec.reset();
+}
+
+void probe_request() { g_probeWanted = true; }
+
+void probe_start() {
+  g_probeWanted = false;
+  probe_stop();
+  const ULONGLONG now = GetTickCount64();
+  {
+    std::lock_guard<std::mutex> lock(g_diagMutex);
+    for (auto &kv : g_rtInfo) {
+      const RtInfo &r = kv.second;
+      bool rgba = false;
+      // desenhadas no último segundo (então ainda existem) e num formato de 8 bits que dá para pintar
+      if (!r.last || now - r.last > 1000 || !is_rgba8(static_cast<DXGI_FORMAT>(r.fmt), rgba) || r.w < 128 || r.h < 128) continue;
+      kv.first->AddRef();
+      g_probeList.push_back({kv.first, r.id, r.w, r.h, r.fmt, r.mips});
+    }
+  }
+  {
+    // as que já recebem a Central já foram medidas pelo Auto-corrigir
+    std::lock_guard<std::mutex> lock(g_texMutex);
+    for (size_t i = 0; i < g_probeList.size();) {
+      if (live_for(g_probeList[i].res)) {
+        g_probeList[i].res->Release();
+        g_probeList.erase(g_probeList.begin() + i);
+      } else {
+        ++i;
+      }
+    }
+  }
+  std::sort(g_probeList.begin(), g_probeList.end(), [](const ProbeTarget &a, const ProbeTarget &b) { return a.id < b.id; });
+  if (g_probeList.size() > 6) {
+    for (size_t i = 6; i < g_probeList.size(); ++i) g_probeList[i].res->Release();
+    g_probeList.resize(6);
+  }
+  g_probeResults.clear();
+  if (g_probeList.empty()) {
+    log("Explorar: nenhuma outra superficie desenhada agora");
+    return;
+  }
+  std::string ids;
+  for (const auto &p : g_probeList) ids += " #" + std::to_string(p.id) + "(" + std::to_string(p.w) + "x" + std::to_string(p.h) + ")";
+  log("Explorar: procurando a superficie da tela inteira (barras do caminhao) entre:%s. A tela pisca listras por uns %zu s",
+      ids.c_str(), g_probeList.size() * 6);
+  g_probeActive = true;
+  g_probeIdx = 0;
+  g_probePattern = 0;
+  g_probePhase = 1;
+  g_probeBegan = g_probeTargetBegan = now;
+}
+
+void probe_next_target() {
+  probe_release_target();
+  g_probeDec.reset();
+  ++g_probeIdx;
+  g_probePattern = 0;
+  g_probePhase = 1;
+  g_probeTargetBegan = GetTickCount64();
+  if (g_probeIdx < static_cast<int>(g_probeList.size())) return;
+  // fim: a que acendeu mais pontos e mediu é a candidata
+  const ProbeResult *best = nullptr;
+  for (const auto &r : g_probeResults)
+    if (r.ok && (!best || r.points > best->points)) best = &r;
+  if (best)
+    log("Explorar: a tela da cabine parece ser a #%u (%ux%u fmt %u), area %.0f,%.0f - %.0f,%.0f%s. Mande este log para ajustar o caminhao",
+        best->id, best->w, best->h, best->fmt, best->fx0 * best->w, best->fy0 * best->h, best->fx1 * best->w, best->fy1 * best->h,
+        best->flip & 2 ? " flipy" : "");
+  else
+    log("Explorar: nenhuma outra superficie apareceu na tela da cabine");
+  probe_stop();
+  ++g_cursorVer;
+}
+
+void probe_frame(IDXGISwapChain *swap, ID3D11Device *dev, ID3D11DeviceContext *ctx) {
+  if (g_probeWanted && !g_orientActive) probe_start();
+  if (!g_probeActive) return;
+  const ULONGLONG now = GetTickCount64();
+  if (now - g_probeBegan > 60000) {
+    log("Explorar: demorou demais, parei");
+    probe_stop();
+    return;
+  }
+  const ProbeTarget &t = g_probeList[g_probeIdx];
+  if (now - g_probeTargetBegan > 9000) {  // o jogo parou de desenhar nela (ou ela sumiu)
+    log("Explorar: #%u (%ux%u) nao respondeu a tempo", t.id, t.w, t.h);
+    probe_next_target();
+    return;
+  }
+  if (g_probePhase == 1) {
+    if (g_probeTexPattern != g_probePattern) {
+      if (!g_probeTex) {
+        D3D11_TEXTURE2D_DESC d = {};
+        d.Width = t.w;
+        d.Height = t.h;
+        d.MipLevels = d.ArraySize = 1;
+        d.Format = static_cast<DXGI_FORMAT>(t.fmt);
+        d.SampleDesc = {1, 0};
+        d.Usage = D3D11_USAGE_DEFAULT;
+        if (FAILED(dev->CreateTexture2D(&d, nullptr, &g_probeTex)) || !g_probeTex) {
+          log("Explorar: #%u formato %u nao deu para pintar", t.id, t.fmt);
+          probe_next_target();
+          return;
+        }
+      }
+      std::vector<uint8_t> px(static_cast<size_t>(t.w) * t.h * 4);
+      screen_logic::draw_code_pattern(px.data(), t.w, t.h, g_probePattern);
+      ctx->UpdateSubresource(g_probeTex, 0, nullptr, px.data(), t.w * 4, 0);
+      g_probeTexPattern = g_probePattern;
+      g_probeShownAt = now;
+      return;
+    }
+    if (now - g_probeShownAt < 350) return;
+    std::string why;
+    if (!orient_shoot(swap, dev, ctx, g_probeShot, why)) {
+      log("Explorar: %s", why.c_str());
+      probe_stop();
+      return;
+    }
+    g_probePhase = 2;
+    return;
+  }
+  D3D11_TEXTURE2D_DESC d = {};
+  g_probeShot->GetDesc(&d);
+  D3D11_MAPPED_SUBRESOURCE mp;
+  if (FAILED(ctx->Map(g_probeShot, 0, D3D11_MAP_READ, D3D11_MAP_FLAG_DO_NOT_WAIT, &mp))) return;
+  const bool same = g_probeDec.add(g_probePattern, static_cast<const uint8_t *>(mp.pData), mp.RowPitch, d.Width, d.Height);
+  ctx->Unmap(g_probeShot, 0);
+  const bool lastPattern = g_probePattern + 1 >= screen_logic::kCodePatterns;
+  if (!same || (g_probePattern == 1 && g_probeDec.lit() < 200) || lastPattern) {
+    const screen_logic::ScreenMeasure m = g_probeDec.finish();
+    log("Explorar: #%u (%ux%u fmt %u, %u niveis): %zu pontos acenderam%s%s", t.id, t.w, t.h, t.fmt, t.mips, g_probeDec.lit(),
+        m.ok ? "" : " - ", m.ok ? "" : m.why.c_str());
+    if (m.ok)
+      log("Explorar: #%u area %.0f,%.0f - %.0f,%.0f, flip %u, listras batem %.2f / %.2f", t.id, m.fx0 * t.w, m.fy0 * t.h, m.fx1 * t.w,
+          m.fy1 * t.h, m.flip, m.rx, m.ry);
+    g_probeResults.push_back({t.id, t.w, t.h, t.fmt, static_cast<int>(g_probeDec.lit()), m.ok, m.fx0, m.fy0, m.fx1, m.fy1, m.flip});
+    probe_next_target();
+    return;
+  }
+  ++g_probePattern;
+  g_probePhase = 1;
+}
+
 void on_present(IDXGISwapChain *swap) {
   static ULONGLONG lastMpCheck = 0;
   if (!g_mp && !g_mpAllowed && GetTickCount64() - lastMpCheck > 3000) {
@@ -3374,6 +3717,8 @@ void on_present(IDXGISwapChain *swap) {
     upload_frame(ctx);
     upload_live(ctx);
     upload_live2(ctx);
+    orient_frame(swap, dev, ctx);  // antes das sobreposições: mede só a imagem do jogo
+    probe_frame(swap, dev, ctx);
     gmap_publish(ctx);
     draw_extra(swap, dev, ctx);
     // lupa == 2: QR do pareamento do celular, aparece mesmo fora do modo tela

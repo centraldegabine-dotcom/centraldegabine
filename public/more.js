@@ -430,7 +430,7 @@ telemetryListeners.push((t) => {
   autoBtn.onclick = () => {
     if (!Native.on) return (autoStatus.textContent = "Só no app da Central para Windows, com o jogo aberto");
     autoStatus.hidden = false;
-    autoStatus.textContent = "Olhe o GPS do caminhão: a tela pisca com cores por um instante…";
+    autoStatus.textContent = "Fique na câmera de dentro, olhando o GPS: a tela pisca listras pretas e brancas por uns 6 segundos…";
     Native.send("autoOrient", {});
   };
   Native.listen("autoOrient", (m) => {
@@ -441,8 +441,8 @@ telemetryListeners.push((t) => {
       autoStatus.textContent = `Medindo a tela do ${m.truck || "caminhão"}. Não mexa no jogo por um instante…`;
     } else if (m.state === "pronto") {
       autoStatus.classList.remove("warn");
-      const what = !m.flipx && !m.flipy ? "já estava certa" : `corrigida${m.flipx ? " (espelhada)" : ""}${m.flipy ? " (de cabeça para baixo)" : ""}`;
-      autoStatus.textContent = `Pronto! A orientação da tela ${what}. Vale para este caminhão a partir de agora.`;
+      const what = !m.flipx && !m.flipy ? "já estava certa" : `foi corrigida${m.flipx ? " (espelhada)" : ""}${m.flipy ? " (de cabeça para baixo)" : ""}`;
+      autoStatus.textContent = `Pronto! Medi o tamanho da tela e a orientação ${what}. Vale para este caminhão a partir de agora.`;
     } else if (m.state === "erro") {
       autoStatus.classList.add("warn");
       autoStatus.textContent = m.text || "Não deu certo";

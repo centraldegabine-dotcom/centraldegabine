@@ -63,6 +63,13 @@ add_executable(screen_test tests/screen_test.cpp)
 target_include_directories(screen_test PRIVATE ${SCS_SDK} shared)
 target_link_libraries(screen_test PRIVATE d3d11 dxgi)
 
+# lógica da tela da cabine sem o jogo (qual linha do .ini vale, avisos, auto-orientação)
+add_executable(screen_logic_test tests/screen_logic_test.cpp)
+target_include_directories(screen_logic_test PRIVATE screen)
+# auto-orientação de ponta a ponta: "jogo" falso que mostra a tela virada na imagem final
+add_executable(orient_test tests/orient_test.cpp)
+target_include_directories(orient_test PRIVATE ${SCS_SDK} shared)
+target_link_libraries(orient_test PRIVATE d3d11 dxgi)
 add_executable(lan_test tests/lan_test.cpp app/lan_server.cpp)
 add_executable(setup_test tests/setup_test.cpp app/game_setup.cpp)
 target_include_directories(setup_test PRIVATE app)
