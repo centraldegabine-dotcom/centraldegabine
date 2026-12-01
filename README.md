@@ -272,7 +272,7 @@ Central multimídia estilo CarPlay / Android Auto para o **American Truck Simula
 <p align="center"><sub>Dados de demonstração. Vídeo: trailer oficial do ATS (SCS Software); playlist: Top 50 – Brasil, pública do Spotify.</sub></p>
 
 
-**Novidades da 0.7:** rotatórias no ATS e no ETS2 (pelos cruzamentos do próprio jogo) · rota seguindo as curvas da estrada · sem aviso de curva falsa · zoom do mapa estável · Spotify com botões grandes e equalizador consertado · rolagem e som dos apps do celular · QR grande no meio do jogo · DAF 2021/XD e Renault E-Tech T na tela inteira.
+**Novidades da 0.8.1:** nome novo (Central de Cabine) e aviso de atualização · entregas reconhecidas de novo · calibração que funciona · moeda do jogo (USD/EUR) · rotatórias no ATS e no ETS2 (pelos cruzamentos do próprio jogo) · rota seguindo as curvas da estrada · sem aviso de curva falsa · zoom do mapa estável · Spotify com botões grandes e equalizador consertado · rolagem e som dos apps do celular · QR grande no meio do jogo · DAF 2021/XD e Renault E-Tech T na tela inteira.
 
 **Vem na próxima versão – tela dividida:** até três apps ao mesmo tempo (ex.: GPS grande, YouTube do lado e o consumo embaixo). Você escolhe o que fica em cada lado e muda o tamanho arrastando a divisória ou com tamanhos prontos (metade, 60/40, 70/30), que funcionam também tocando na tela da cabine. Painel novo de **Consumo**: tanque, autonomia, consumo médio, gasto na entrega, diesel até o destino e nota econômica.
 
