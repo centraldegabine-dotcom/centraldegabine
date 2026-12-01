@@ -53,9 +53,10 @@ html:not([data-theme="light"]) .hi-num b { color: #81c995; }
 .ts-box .pill-btn { align-self: flex-end; }
 
 /* ---------- Painel do motorista ---------- */
-#view-drive { background: #08090b; color: #e8eaed; }
+/* contêiner: os números seguem o tamanho do painel (na tela dividida ele fica bem menor que a janela) */
+#view-drive { background: #08090b; color: #e8eaed; container-type: size; }
 .drive { height: 100%; display: grid; grid-template-columns: 1fr minmax(150px, .7fr) 1fr minmax(200px, .9fr); gap: 14px; align-items: center; padding: 14px 18px; }
-.dv-gauge { position: relative; aspect-ratio: 1; width: 100%; max-height: 100%; justify-self: center; }
+.dv-gauge { position: relative; aspect-ratio: 1; width: 100%; max-height: 100%; justify-self: center; container-type: inline-size; }
 .dv-gauge svg { width: 100%; height: 100%; display: block; }
 .dv-gauge path { fill: none; stroke-linecap: round; stroke-width: 13; }
 .dv-track { stroke: #24272b; }
@@ -65,15 +66,18 @@ html:not([data-theme="light"]) .hi-num b { color: #81c995; }
 .dv-gauge .dv-red { stroke: rgba(234, 67, 53, .55); stroke-linecap: butt; }
 .dv-gauge .dv-limit-mark { stroke: #fff; stroke-width: 20; stroke-linecap: butt; }
 .dv-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-top: 4%; }
-.dv-center b { font-size: clamp(30px, 6.2vw, 74px); line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dv-center b { font-size: clamp(20px, 24cqw, 74px); line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
 .dv-center b.over { color: #f28b82; }
-.dv-center span { color: #9aa0a6; font-size: 14px; }
+.dv-center span { color: #9aa0a6; font-size: clamp(10px, 6cqw, 14px); }
 .dv-cruise { display: flex; align-items: center; gap: 4px; color: #81c995; font-weight: 600; margin-top: 4px; }
 .dv-cruise[hidden] { display: none; }
 .dv-cruise .glyph { width: 18px; height: 18px; }
 .dv-limit { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%) scale(.78); transform-origin: bottom center; }
+/* mostrador pequeno (tela dividida): a placa diminui e desce para a abertura de baixo, sem cobrir o número */
+@container (max-width: 240px) { .dv-limit { transform: translateX(-50%) scale(.55); bottom: -4%; } }
+@container (max-width: 160px) { .dv-limit { transform: translateX(-50%) scale(.42); bottom: -6%; } }
 .dv-mid { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
-.dv-gear { font-size: clamp(54px, 9vw, 110px); font-weight: 700; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
+.dv-gear { font-size: clamp(40px, 9cqw, 110px); font-weight: 700; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
 .dv-gear-sub { color: #9aa0a6; font-size: 13px; }
 .dv-pedals { width: 100%; display: flex; flex-direction: column; gap: 6px; }
 .dv-pedals > div { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: #9aa0a6; }
@@ -96,6 +100,23 @@ html:not([data-theme="light"]) .hi-num b { color: #81c995; }
 .dv-pair { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 .dv-pair > div { background: #15171a; border-radius: 14px; padding: 7px 10px; display: flex; flex-direction: column; min-width: 0; }
 .dv-pair b.warn, .dv-row b.warn { color: #fdd663; }
+/* painel estreito (lado pequeno da tela dividida): velocímetro e giro lado a lado em cima, marcha e
+   pedais embaixo, os indicadores no fim (rola se não couber). Antes, em duas colunas com pouca altura,
+   os mostradores encolhiam até quase sumir e um ficava por cima do outro. */
+@container (max-width: 520px) {
+  .drive { grid-template-columns: 1fr 1fr; grid-template-areas: "spd rpm" "mid mid" "side side"; align-content: start; overflow: auto; }
+  .drive > .dv-gauge { max-height: none; width: min(100%, 210px); }
+  .drive > .dv-gauge:nth-child(1) { grid-area: spd; }
+  .drive > .dv-gauge:nth-child(3) { grid-area: rpm; }
+  .drive > .dv-mid { grid-area: mid; }
+  .drive > .dv-side { grid-area: side; }
+  .dv-gear { font-size: clamp(36px, 11cqw, 64px); }
+}
+/* e baixo também: sem os pedais e as luzes, que não cabem */
+@container (max-width: 520px) and (max-height: 460px) {
+  .dv-pedals, .dv-ind { display: none; }
+  .dv-mid { flex-direction: row; justify-content: center; gap: 10px; }
+}
 
 /* ---------- Velocidade por cima dos outros apps ---------- */
 .speed-chip { position: absolute; right: 22px; bottom: 22px; z-index: 55; display: flex; align-items: center; gap: 8px; pointer-events: none;
