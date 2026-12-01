@@ -12,11 +12,25 @@ It also runs as a Windows app (second monitor or on top of the game) and on any 
 
 > 🚧 **Beta** – under active testing. Independent fan project, not affiliated with SCS Software.
 
-<p align="center">
-  <img src="docs/imagens/central-painel.png" alt="Central de Cabine dashboard: speed, gear, rpm, fuel, AdBlue, temperatures and damage" width="820"><br>
-  <img src="docs/imagens/central-viagem-consumo.png" alt="Central de Cabine split screen: trip computer and fuel use side by side" width="820"><br>
-  <em>Dashboard, and split screen with the trip computer and fuel use (demo data, UI in Portuguese).</em>
-</p>
+<table>
+  <tr>
+    <td><img src="docs/imagens/central-painel-youtube-consumo.png" alt="Central de Cabine split screen: dashboard, a YouTube video and fuel use"></td>
+    <td><img src="docs/imagens/central-spotify.png" alt="Central de Cabine Spotify screen with a public playlist"></td>
+  </tr>
+  <tr>
+    <td align="center"><em>Split screen: dashboard, YouTube and fuel use</em></td>
+    <td align="center"><em>Spotify</em></td>
+  </tr>
+  <tr>
+    <td><img src="docs/imagens/central-viagem-consumo.png" alt="Central de Cabine split screen: trip computer and fuel use side by side"></td>
+    <td><img src="docs/imagens/central-painel.png" alt="Central de Cabine dashboard: speed, gear, rpm, fuel, AdBlue, temperatures and damage"></td>
+  </tr>
+  <tr>
+    <td align="center"><em>Trip computer and fuel use</em></td>
+    <td align="center"><em>Dashboard</em></td>
+  </tr>
+</table>
+<p align="center"><sub>Demo data, UI in Portuguese. Video: official ATS trailer by SCS Software; playlist: Spotify's public Top 50 – Brazil.</sub></p>
 
 **[⬇️ Download the latest release](https://github.com/centraldegabine-dotcom/centraldegabine/releases)** · [Split screen](#-coming-next-split-screen) · [What's new](#-whats-new-in-082) · [Features](#-features) · [Install](#-installation) · [Keys](#%EF%B8%8F-keys) · [Português](#-português)
 
@@ -243,11 +257,25 @@ The map generator bundles [TruckSim Maps](https://github.com/truckermudgeon/maps
 
 Central multimídia estilo CarPlay / Android Auto para o **American Truck Simulator** e o **Euro Truck Simulator 2**, **na tela do painel dentro da cabine**: mapa com rota, rotatórias e avisos de voz, Spotify, YouTube, rádios e os apps do seu Android. Também funciona como app no Windows e no tablet pelo Wi-Fi.
 
-<p align="center">
-  <img src="docs/imagens/central-painel.png" alt="Painel da Central de Cabine: velocidade, marcha, giro, combustível, AdBlue, temperaturas e danos" width="720"><br>
-  <img src="docs/imagens/central-viagem-consumo.png" alt="Tela dividida da Central de Cabine: computador de bordo e consumo lado a lado" width="720"><br>
-  <em>Painel e tela dividida com o computador de bordo e o consumo (dados de demonstração).</em>
-</p>
+<table>
+  <tr>
+    <td><img src="docs/imagens/central-painel-youtube-consumo.png" alt="Tela dividida da Central de Cabine: painel, um vídeo do YouTube e o consumo"></td>
+    <td><img src="docs/imagens/central-spotify.png" alt="Tela do Spotify na Central de Cabine com uma playlist pública"></td>
+  </tr>
+  <tr>
+    <td align="center"><em>Tela dividida: painel, YouTube e consumo</em></td>
+    <td align="center"><em>Spotify</em></td>
+  </tr>
+  <tr>
+    <td><img src="docs/imagens/central-viagem-consumo.png" alt="Tela dividida da Central de Cabine: computador de bordo e consumo lado a lado"></td>
+    <td><img src="docs/imagens/central-painel.png" alt="Painel da Central de Cabine: velocidade, marcha, giro, combustível, AdBlue, temperaturas e danos"></td>
+  </tr>
+  <tr>
+    <td align="center"><em>Computador de bordo e consumo</em></td>
+    <td align="center"><em>Painel</em></td>
+  </tr>
+</table>
+<p align="center"><sub>Dados de demonstração. Vídeo: trailer oficial do ATS (SCS Software); playlist: Top 50 – Brasil, pública do Spotify.</sub></p>
 
 
 **Novidades da 0.7:** rotatórias no ATS e no ETS2 (pelos cruzamentos do próprio jogo) · rota seguindo as curvas da estrada · sem aviso de curva falsa · zoom do mapa estável · Spotify com botões grandes e equalizador consertado · rolagem e som dos apps do celular · QR grande no meio do jogo · DAF 2021/XD e Renault E-Tech T na tela inteira.
