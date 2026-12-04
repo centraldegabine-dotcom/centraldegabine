@@ -1,4 +1,4 @@
-CENTRAL DE CABINE 0.8.2 (BETA) - central multimidia estilo Android Auto para ATS e ETS2
+CENTRAL DE CABINE 0.8.3 (BETA) - central multimidia estilo Android Auto para ATS e ETS2
 ===============================================================================
 
 Aparece na tela do GPS dentro da cabine (American Truck Simulator e Euro Truck Simulator 2):
@@ -6,6 +6,11 @@ mapa com rota, rotatorias e voz, Spotify, YouTube, radios e os apps do seu celul
 Tambem funciona como app no Windows e no tablet pelo Wi-Fi.
 Projeto independente, sem ligacao com a SCS Software.
 
+
+NOVIDADES DA 0.8.3
+  - O instalador baixa e instala sozinho o Microsoft Edge WebView2 Runtime quando o Windows nao
+    tem (Windows 10 novo ou limpo). Antes a Central nao abria nesses PCs
+  - Se ainda faltar o WebView2, a Central oferece abrir o download oficial da Microsoft
 
 NOVIDADES DA 0.8.2
   - Busca de destino no mapa: digite cidade, empresa ou "posto" e escolha; a Central calcula a

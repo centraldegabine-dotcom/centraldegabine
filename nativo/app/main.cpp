@@ -49,7 +49,7 @@ namespace {
 
 constexpr wchar_t kClassName[] = L"CentralATSWindow";
 constexpr wchar_t kTitle[] = L"Central de Cabine";
-constexpr wchar_t kVersion[] = L"0.8.2-beta";
+constexpr wchar_t kVersion[] = L"0.8.3-beta";
 constexpr wchar_t kUiHost[] = L"central.ats";
 constexpr wchar_t kYouTubeHome[] = L"https://www.youtube.com/";
 constexpr UINT WM_APP_MEDIA = WM_APP + 1;
@@ -2299,6 +2299,16 @@ void OnUiMessage(const std::string &msg) {
 
 // ---------- WebView da interface ----------
 
+// Sem o Microsoft Edge WebView2 Runtime a Central não abre (Windows 10 novo, Windows limpo). O instalador
+// já instala sozinho; se ainda assim faltar, oferece abrir o download oficial da Microsoft.
+void AvisarSemWebView2(const wchar_t *motivo) {
+  std::wstring texto = motivo;
+  texto += L"\n\nA Central de Cabine precisa do \"Microsoft Edge WebView2 Runtime\" (gratuito, da Microsoft).\n\n"
+           L"Abrir o download oficial agora? Depois de instalar, abra a Central de Cabine de novo.";
+  if (MessageBoxW(g_hwnd, texto.c_str(), kTitle, MB_ICONERROR | MB_YESNO) == IDYES)
+    ShellExecuteW(nullptr, L"open", L"https://go.microsoft.com/fwlink/p/?LinkId=2124703", nullptr, nullptr, SW_SHOWNORMAL);
+}
+
 void CreateUi() {
   const std::wstring dataDir = DataDir() + L"\\WebView2";
   // a tela da cabine fica fora da área visível: sem isso o navegador para de desenhar ela
@@ -2315,8 +2325,7 @@ void CreateUi() {
       Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>(
           [](HRESULT result, ICoreWebView2Environment *env) -> HRESULT {
             if (FAILED(result) || !env) {
-              MessageBoxW(g_hwnd, L"Não consegui iniciar o WebView2.\n\nInstale o \"Microsoft Edge WebView2 Runtime\" (site da Microsoft) e abra a Central de Cabine de novo.",
-                          kTitle, MB_ICONERROR);
+              AvisarSemWebView2(L"Não consegui iniciar o WebView2.");
               PostQuitMessage(1);
               return S_OK;
             }
@@ -2436,8 +2445,7 @@ void CreateUi() {
             return S_OK;
           }).Get());
   if (FAILED(hr)) {
-    MessageBoxW(g_hwnd, L"O Microsoft Edge WebView2 Runtime não está instalado.\n\nBaixe no site da Microsoft e abra a Central de Cabine de novo.",
-                kTitle, MB_ICONERROR);
+    AvisarSemWebView2(L"O Microsoft Edge WebView2 Runtime não está instalado.");
     PostQuitMessage(1);
   }
 }

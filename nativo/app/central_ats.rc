@@ -7,8 +7,8 @@
 APPICON ICON "central_ats.ico"
 
 #ifndef CENTRAL_VERSAO_NUM
-#define CENTRAL_VERSAO_NUM 0,8,2,0
-#define CENTRAL_VERSAO_TXT "0.8.2-beta"
+#define CENTRAL_VERSAO_NUM 0,8,3,0
+#define CENTRAL_VERSAO_TXT "0.8.3-beta"
 #endif
 
 VS_VERSION_INFO VERSIONINFO

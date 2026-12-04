@@ -82,6 +82,12 @@ english.JogoAberto=(running)
 english.FecheOJogo=Close %1 before continuing: while the game is running, its files can't be replaced.
 english.InstalandoNoJogo=Installing into %1...
 english.ErrosJogos=Central de Cabine was installed, but it couldn't be installed into a game:%n%n%1%nOnce that's sorted out, use Settings > Installation in Central de Cabine.
+brazilianportuguese.WebView2Baixando=Baixando o Microsoft Edge WebView2 Runtime (a Central precisa dele para abrir)...
+brazilianportuguese.WebView2Instalando=Instalando o Microsoft Edge WebView2 Runtime...
+brazilianportuguese.WebView2Falhou=Não deu para instalar o Microsoft Edge WebView2 Runtime (%1).%n%nA Central vai ser instalada assim mesmo. Antes de abrir, instale o WebView2 pelo site da Microsoft:%n%nhttps://go.microsoft.com/fwlink/p/?LinkId=2124703
+english.WebView2Baixando=Downloading Microsoft Edge WebView2 Runtime (Central de Cabine needs it to open)...
+english.WebView2Instalando=Installing Microsoft Edge WebView2 Runtime...
+english.WebView2Falhou=Microsoft Edge WebView2 Runtime couldn't be installed (%1).%n%nCentral de Cabine will be installed anyway. Before opening it, install WebView2 from Microsoft:%n%nhttps://go.microsoft.com/fwlink/p/?LinkId=2124703
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
@@ -114,13 +120,68 @@ Filename: "{app}\CentralATS.exe"; Parameters: "--remover-jogos"; Flags: runhidde
 Type: filesandordirs; Name: "{app}\logs"
 
 [Code]
+const
+  // Microsoft Edge WebView2 Runtime: a Central é feita nele. Quase todo Windows 11 já tem, mas Windows 10
+  // novo ou Windows limpo (como a Área Restrita do Windows) não, e a Central nem abria. O instalador
+  // confere e, se faltar, baixa o instalador oficial pequeno da Microsoft e roda sem janela.
+  WebView2Guid = '{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
+  WebView2Url = 'https://go.microsoft.com/fwlink/p/?LinkId=2124703';
+
 var
+  PaginaDownload: TDownloadWizardPage;
   PaginaJogos: TWizardPage;
   ListaJogos: TNewCheckListBox;
   TextoNenhum: TNewStaticText;
   Nomes, Pastas: TArrayOfString;
   Abertos: array of Boolean;
   ErrosJogos: String;
+
+// o WebView2 está instalado? (para o computador todo ou só para este usuário)
+function VersaoValida(Raiz: Integer; Chave: String): Boolean;
+var
+  V: String;
+begin
+  Result := RegQueryStringValue(Raiz, Chave, 'pv', V) and (V <> '') and (V <> '0.0.0.0');
+end;
+
+function WebView2Instalado: Boolean;
+begin
+  Result := VersaoValida(HKLM64, 'SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\' + WebView2Guid)
+    or VersaoValida(HKLM32, 'SOFTWARE\Microsoft\EdgeUpdate\Clients\' + WebView2Guid)
+    or VersaoValida(HKLM64, 'SOFTWARE\Microsoft\EdgeUpdate\Clients\' + WebView2Guid)
+    or VersaoValida(HKCU, 'Software\Microsoft\EdgeUpdate\Clients\' + WebView2Guid);
+end;
+
+// baixa e instala o WebView2 (sem janela); se não der, avisa com o link e segue a instalação
+procedure GarantirWebView2;
+var
+  Codigo: Integer;
+  Arquivo: String;
+begin
+  if WebView2Instalado then
+    exit;
+  PaginaDownload.Clear;
+  PaginaDownload.Add(WebView2Url, 'MicrosoftEdgeWebview2Setup.exe', '');
+  PaginaDownload.SetText(CustomMessage('WebView2Baixando'), '');
+  PaginaDownload.Show;
+  try
+    try
+      PaginaDownload.Download;
+      PaginaDownload.SetText(CustomMessage('WebView2Instalando'), '');
+      PaginaDownload.ProgressBar.Style := npbstMarquee;
+      Arquivo := ExpandConstant('{tmp}\MicrosoftEdgeWebview2Setup.exe');
+      if not Exec(Arquivo, '/silent /install', '', SW_HIDE, ewWaitUntilTerminated, Codigo) then
+        MsgBox(FmtMessage(CustomMessage('WebView2Falhou'), [SysErrorMessage(Codigo)]), mbError, MB_OK)
+      else if not WebView2Instalado then
+        MsgBox(FmtMessage(CustomMessage('WebView2Falhou'), ['código ' + IntToStr(Codigo)]), mbError, MB_OK);
+    except
+      MsgBox(FmtMessage(CustomMessage('WebView2Falhou'), [GetExceptionMessage]), mbError, MB_OK);
+    end;
+  finally
+    PaginaDownload.ProgressBar.Style := npbstNormal;
+    PaginaDownload.Hide;
+  end;
+end;
 
 // pede para a Central (do pacote) a lista dos jogos: "nome|pasta|aberto" por linha
 procedure LerJogos;
@@ -198,6 +259,7 @@ var
   Texto: TNewStaticText;
 begin
   ExtractTemporaryFile('CentralATS.exe');
+  PaginaDownload := CreateDownloadPage(SetupMessage(msgWizardPreparing), SetupMessage(msgPreparingDesc), nil);
   PaginaJogos := CreateCustomPage(wpWelcome, CustomMessage('JogosTitulo'), CustomMessage('JogosDescricao'));
   Texto := TNewStaticText.Create(PaginaJogos);
   Texto.Parent := PaginaJogos.Surface;
@@ -227,6 +289,12 @@ var
   I: Integer;
 begin
   Result := True;
+  // "Instalar": antes de copiar, garante o WebView2 (sem ele a Central não abre)
+  if CurPageID = wpReady then
+  begin
+    GarantirWebView2;
+    exit;
+  end;
   if CurPageID <> PaginaJogos.ID then
     exit;
   LerJogos;
