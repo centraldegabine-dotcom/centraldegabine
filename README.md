@@ -235,6 +235,10 @@ central-ats/
 - [ ] Voice prompts and commands in English
 - [ ] Choose an open-source license
 
+## ❤️ Support the project
+
+Central de Cabine is free and made in my spare time. If it makes your trips better, you can support it on **[GitHub Sponsors](https://github.com/sponsors/centraldegabine-dotcom)** – monthly or one-time, any amount, by card from any country. Thank you!
+
 ## 📬 Contact
 
 **[centraldegabine@gmail.com](mailto:centraldegabine@gmail.com)** · [Issues](https://github.com/centraldegabine-dotcom/centraldegabine/issues) · [Releases](https://github.com/centraldegabine-dotcom/centraldegabine/releases)
@@ -285,6 +289,7 @@ Central multimídia estilo CarPlay / Android Auto para o **American Truck Simula
 - **Nada é enviado para a SCS.** Os dados do jogo vêm do SDK oficial de telemetria.
 - **Logins ficam no seu PC:** Spotify, Apple Music, YouTube e o pareamento do celular nunca vão no instalador nem no repositório. Quem baixa começa sem login nenhum.
 - Problema? Ajustes → Sistema → **Gerar relatório** (não leva senhas, logins, pesquisas do YouTube nem o endereço e os apps do celular).
+- **Apoie a Central:** ela é gratuita e feita nas horas vagas. Se ela deixa suas viagens melhores, dá para apoiar pelo **[GitHub Sponsors](https://github.com/sponsors/centraldegabine-dotcom)** (mensal ou uma vez, qualquer valor, no cartão). Valeu!
 
 ---
 
